@@ -1,5 +1,53 @@
 # Hanz-Go AI workflow handoff
 
+## Consolidated seller UI commit/push authorization - 2026-11-22
+
+**Owner / approval:** The owner authorized one commit and normal push of UI-DASH-001, UI-PRODUCT-EDIT-001, UI-PRODUCT-CREATE-001 and UI-PRODUCT-EDIT-002 on `fix/auth-ui-main-20261118`. This supersedes the earlier no-commit/no-push instructions for these changes only. No merge or production deployment is authorized; a branch push may trigger a Vercel preview.
+
+**Verified in Git / scope:** Home PC `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`. Fetch confirmed local HEAD and remote branch at baseline `f29779743fae4b12484375e8327514371e0ad04f` with no divergence before commit. The approved paths are `FrontEnd/assets/js/dashboard.js`, `FrontEnd/product.html`, `FrontEnd/assets/js/product.js`, `docs/TESTING.md` and `docs/HANDOFF.md`. The resulting commit SHA and push outcome are to be reported after execution. Existing stash retained.
+
+**Evidence / next action:** The owner reports completed local seller testing covering product creation, pending-product editing and stock/availability, without individual outcomes or independently verified environment details in the current record. Codex source and synthetic checks and limitations are recorded in `docs/TESTING.md`; no complete automated regression, rejected-product browser pass, mobile acceptance or security verification is claimed. Final staged allowlist, diff, syntax and whitespace checks precede commit. Review remaining scenarios in an approved isolated environment before any separately authorized merge or deployment.
+
+## UI-PRODUCT-EDIT-002 - local review, 2026-11-22
+
+**Owner / approval:** Human owner approved the contextual notice. Codex implemented it locally and completed a separate same-session second-pass review; ChatGPT review and human acceptance remain pending. No commit, push, merge or deployment authorized.
+
+**Verified in Git / scope:** Original Home PC repository `C:/xampp/htdocs/Api-e-commerceProj`, existing branch `fix/auth-ui-main-20261118`, HEAD `f29779743fae4b12484375e8327514371e0ad04f`; existing uncommitted UI-DASH-001, UI-PRODUCT-EDIT-001 and UI-PRODUCT-CREATE-001 work and the stash were preserved.
+
+**Changed paths / verified in code:** `FrontEnd/product.html` gives the existing notice a target and neutral fallback. `FrontEnd/assets/js/product.js` selects pending, approved or rejected text from the product already used to populate the modal, falling back to neutral wording for unknown status. The existing modal structure, mode titles/buttons and update request are unchanged by this task. `docs/TESTING.md` and this handoff record checks and limitations; prior entries remain intact.
+
+**Checks / risks / next action:** JavaScript syntax, synthetic status/switching and edit-submit checks, source preservation assertions and `git diff --check` passed; details and harness issues are recorded in `docs/TESTING.md`. The same-session review is not independent QA. Browser rendering, overlapping asynchronous opens and real API/database behavior remain unverified. ChatGPT and the owner should review and test with synthetic data in a confirmed isolated environment before acceptance and any separately authorized Git or deployment action.
+
+## UI-PRODUCT-CREATE-001 - local review, 2026-11-22
+
+**Owner / approval:** Human owner approved the bounded create-modal improvement; Codex implemented it locally and performed a separate same-session second-pass review. ChatGPT review and human acceptance remain pending. No commit, push, merge or deployment is authorized.
+
+**Verified in Git / scope:** Original Home PC repository `C:/xampp/htdocs/Api-e-commerceProj`, existing branch `fix/auth-ui-main-20261118`, HEAD `f29779743fae4b12484375e8327514371e0ad04f`. Existing uncommitted UI-DASH-001 and UI-PRODUCT-EDIT-001 work and the stash were retained. No branch, folder, clone or worktree created.
+
+**Changed paths / verified in code:** `FrontEnd/product.html` shares the edit modal's width and file-input CSS, uses a scrollable form with responsive paired fields, an approval note, required image section and footer, and fixes the Quantity label association. `FrontEnd/assets/js/product.js` changes only the create handler's submitting and restored button text for this task. `docs/TESTING.md` and this handoff record evidence; prior entries remain intact. Existing create field attributes/options and request flow were preserved.
+
+**Checks / risks / next action:** JavaScript syntax, synthetic validation/failure/retry/success submission checks, field-contract and DOM/CSS source checks, dashboard hash and `git diff --check` passed; details are in `docs/TESTING.md`. The same-session review is not independent QA. Browser layout, scroll/footer access, native validation, file selection and actual API integration are not verified. ChatGPT and the owner should review, then verify with synthetic data in a confirmed isolated environment and accept before any separately authorized Git or deployment action.
+
+## UI-PRODUCT-EDIT-001 - local review, 2026-11-21
+
+**Owner / approval:** Human owner approved this bounded Product Management modal change. Codex implemented it locally; ChatGPT review and human acceptance remain pending. No commit, push, merge or deployment is authorized.
+
+**Verified in Git / scope:** Existing Home PC folder `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, HEAD `f29779743fae4b12484375e8327514371e0ad04f`. The existing UI-DASH-001 changes and documentation were already uncommitted and were preserved; the dashboard source's Git object hash remains `8f44aec54db9355bb3b77834d179e8bd1fe1a251`. The existing stash was retained. No branch, clone, folder or worktree created.
+
+**Changed paths / verified in code:** `FrontEnd/product.html` uses a scoped wider, scrollable Bootstrap edit modal with responsive field pairs, grouped image controls and an approval-review note. `FrontEnd/assets/js/product.js` restores the current edit mode's button label after success or failure while keeping the loading state and request flow. `docs/TESTING.md` and this handoff record evidence; earlier UI-DASH-001 entries remain intact.
+
+**Checks / next action:** Syntax, synthetic modal and submission tests, HTML DOM/source checks, baseline form-field comparison, dashboard preservation and `git diff --check` passed. Full diff received a separate same-session second-pass review, not independent QA; see `docs/TESTING.md` for details and limits. Browser layout, scrolling, image display and real API integration were not tested. Owner should verify all modes and responsive views using synthetic data in a confirmed isolated environment, then review and accept before any separately authorized commit or deployment.
+
+## UI-DASH-001 - local review, 2026-11-21
+
+**Owner / approval:** Human owner approved this bounded chart change; Codex implemented and reviewed it locally. ChatGPT review and human acceptance are pending. Do not commit, push, merge or deploy under this authorization.
+
+**Verified in Git:** Existing Home PC folder `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, baseline `f29779743fae4b12484375e8327514371e0ad04f`. The working tree was clean before this task; the existing stash was retained. No branch, clone, folder or worktree was created.
+
+**Changed paths / verified in code:** `FrontEnd/assets/js/dashboard.js` changes only the shared Orders Over Time chart configuration to an initially empty blue vertical bar chart with a zero-based integer Y-axis. The owner-requested refinement adds a bottom legend and Y-axis title, both labeled Number of Orders; the dataset label also supplies the default tooltip label. Existing authenticated monthly response loading, role-specific canvas selection, status pie chart, metrics and order table code are unchanged. `docs/TESTING.md` and this handoff record the evidence.
+
+**Verification / limits:** JavaScript syntax parsing, synthetic mocked role/response checks, the bundled Chart.js default tooltip label callback, source comparison against HEAD and `git diff --check` passed; details and initial check errors are in `docs/TESTING.md`. The complete diff received a same-session second-pass review, not independent QA. Browser rendering and tooltip interaction, browser console, real API integration and actual metrics/table behavior were not tested; no API requests or database operations were performed. Owner should verify Seller and Admin displays with synthetic data in a confirmed isolated environment, then review and accept before any separately authorized commit or deployment.
+
 ## Final UI commit/push authorization and evidence - 2026-11-20
 
 **Current owner / authorization:** Human owner approved the single seven-file commit with message `fix(ui): improve cart, checkout, and order display labels` and normal push to origin fix/auth-ui-main-20261118. This supersedes earlier no-commit/no-push instructions below for this bounded UI task. No merge, production promotion or backend deployment authorized; a push may trigger a Vercel preview automatically.

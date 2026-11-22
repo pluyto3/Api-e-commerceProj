@@ -16,6 +16,19 @@
     <link rel="stylesheet" href="assets/css/datatables.min.css" />
     <link rel="stylesheet" href="assets/css/stylesheet.css" />
     <link rel="stylesheet" href="assets/css/responsive-fixes.css" />
+    <style>
+      @media (min-width: 576px) {
+        #editProductModal .modal-dialog,
+        #productModal .modal-dialog {
+          max-width: 800px;
+          width: calc(100% - 3.5rem);
+        }
+      }
+      #editProductModal input[type="file"],
+      #productModal input[type="file"] {
+        max-width: 100%;
+      }
+    </style>
 
     <!-- jQuery -->
     <script src="assets/js/jquery-3.5.1.min.js"></script>
@@ -462,8 +475,15 @@
             tabindex="-1"
             role="dialog"
             aria-labelledby="productModalLabel">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-              <div class="modal-content">
+            <div
+              class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+              role="document">
+              <form
+                class="modal-content"
+                action="#"
+                method="POST"
+                id="productForm"
+                enctype="multipart/form-data">
                 <div class="modal-header">
                   <h5 class="modal-title" id="productModalLabel">
                     Add a New Product
@@ -477,130 +497,71 @@
                   </button>
                 </div>
                 <div class="modal-body">
-                  <form
-                    action="#"
-                    method="POST"
-                    id="productForm"
-                    enctype="multipart/form-data">
-                    <div class="row">
-                      <div class="form-group col-md-6">
-                        <label for="category_id" class="font-weight-bold"
-                          >Category</label
-                        >
-                        <select
-                          name="category_id"
-                          id="category_id"
-                          class="custom-select"
-                          required>
-                          <!-- Options will be populated dynamically -->
-                        </select>
-                      </div>
-                      <div class="form-group col-md-6">
-                        <label for="brand_id" class="font-weight-bold"
-                          >Brand</label
-                        >
-                        <select
-                          name="brand_id"
-                          id="brand_id"
-                          class="custom-select"
-                          required>
-                          <!-- Options will be populated dynamically -->
-                        </select>
-                      </div>
+                  <p class="alert alert-info">
+                    New products require administrator approval before becoming
+                    available to customers.
+                  </p>
+                  <div class="form-row">
+                    <div class="form-group col-md-6">
+                      <label for="category_id" class="font-weight-bold">Category</label>
+                      <select name="category_id" id="category_id" class="custom-select" required>
+                        <!-- Options will be populated dynamically -->
+                      </select>
                     </div>
-                    <div class="row">
-                      <div class="form-group col-md-6">
-                        <label for="product_name" class="font-weight-bold"
-                          >Product Name</label
-                        >
-                        <input
-                          type="text"
-                          class="form-control"
-                          id="product_name"
-                          name="product_name"
-                          placeholder="Enter Product name "
-                          required />
-                      </div>
-                      <div class="form-group col-md-6">
-                        <label for="product_price" class="font-weight-bold"
-                          >Price</label
-                        >
-                        <input
-                          type="text"
-                          class="form-control"
-                          id="product_price"
-                          name="product_price"
-                          placeholder="Enter Price "
-                          required />
-                      </div>
+                    <div class="form-group col-md-6">
+                      <label for="brand_id" class="font-weight-bold">Brand</label>
+                      <select name="brand_id" id="brand_id" class="custom-select" required>
+                        <!-- Options will be populated dynamically -->
+                      </select>
                     </div>
-                    <div class="form-group">
-                      <label for="product_description" class="font-weight-bold"
-                        >Description</label
-                      >
-                      <textarea
-                        type="text"
-                        class="form-control"
-                        id="product_description"
-                        name="product_description"
-                        rows="4"
-                        placeholder="Enter description "
-                        required></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="product_name" class="font-weight-bold">Product Name</label>
+                    <input type="text" class="form-control" id="product_name"
+                      name="product_name" placeholder="Enter Product name " required />
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group col-md-6">
+                      <label for="product_price" class="font-weight-bold">Price</label>
+                      <input type="text" class="form-control" id="product_price"
+                        name="product_price" placeholder="Enter Price " required />
                     </div>
-                    <div class="row">
-                      <div class="form-group col-md-6">
-                        <label for="amount" class="font-weight-bold"
-                          >Quantity</label
-                        >
-                        <input
-                          type="text"
-                          class="form-control"
-                          id="stock_quantity"
-                          name="stock_quantity"
-                          placeholder="Enter amount "
-                          required />
-                      </div>
-                      <div class="form-group col-md-6">
-                        <label for="status" class="font-weight-bold"
-                          >Product Status</label
-                        >
-                        <select name="status" id="status" class="custom-select">
-                          <option value="active" selected>Active</option>
-                          <option value="inactive">Inactive</option>
-                        </select>
-                        <small class="text-muted"
-                          >Products with zero stock are automatically marked out
-                          of stock.</small
-                        >
-                      </div>
+                    <div class="form-group col-md-6">
+                      <label for="stock_quantity" class="font-weight-bold">Quantity</label>
+                      <input type="text" class="form-control" id="stock_quantity"
+                        name="stock_quantity" placeholder="Enter amount " required />
                     </div>
-                    <div class="form-group">
-                      <label for="image" class="font-weight-bold">Image</label>
-                      <input
-                        type="file"
-                        class="form-control"
-                        id="image"
-                        name="image"
-                        placeholder="Enter Image "
-                        required />
-                    </div>
-                    <div class="modal-footer">
-                      <button
-                        type="submit"
-                        class="btn btn-primary create"
-                        id="createProduct">
-                        Create
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-danger closeBtn"
-                        data-dismiss="modal">
-                        Close
-                      </button>
-                    </div>
-                  </form>
+                  </div>
+                  <div class="form-group">
+                    <label for="product_description" class="font-weight-bold">Description</label>
+                    <textarea type="text" class="form-control" id="product_description"
+                      name="product_description" rows="4" placeholder="Enter description "
+                      required></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="status" class="font-weight-bold">Product Status</label>
+                    <select name="status" id="status" class="custom-select">
+                      <option value="active" selected>Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                    <small class="text-muted">Products with zero stock are automatically marked out
+                      of stock.</small>
+                  </div>
+                  <div class="form-group">
+                    <label for="image" class="font-weight-bold">Product Image (required)</label>
+                    <input type="file" class="form-control" id="image" name="image"
+                      placeholder="Enter Image " required />
+                  </div>
                 </div>
-              </div>
+                <div class="modal-footer">
+                  <button type="submit" class="btn btn-primary create" id="createProduct">
+                    Submit for Review
+                  </button>
+                  <button type="button" class="btn btn-secondary closeBtn" data-dismiss="modal">
+                    Close
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
 
@@ -611,8 +572,15 @@
             tabindex="-1"
             role="dialog"
             aria-labelledby="editProductModalLabel">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-              <div class="modal-content">
+            <div
+              class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+              role="document">
+              <form
+                class="modal-content"
+                action="#"
+                method="POST"
+                id="editProductForm"
+                enctype="multipart/form-data">
                 <div class="modal-header">
                   <h5 class="modal-title" id="editProductModalLabel">
                     Edit Product
@@ -626,17 +594,16 @@
                   </button>
                 </div>
                 <div class="modal-body">
-                  <form
-                    action="#"
-                    method="POST"
-                    id="editProductForm"
-                    enctype="multipart/form-data">
-                    <input
-                      type="hidden"
-                      id="edit_product_id"
-                      name="product_id" />
-                    <input type="hidden" name="_method" value="PUT" />
-                    <div class="form-group">
+                  <input
+                    type="hidden"
+                    id="edit_product_id"
+                    name="product_id" />
+                  <input type="hidden" name="_method" value="PUT" />
+                  <p class="alert alert-info" id="editProductApprovalNotice">
+                    Approval status is unavailable. Please check the product's status before submitting changes.
+                  </p>
+                  <div class="form-row">
+                    <div class="form-group col-md-6">
                       <label for="edit_category_id" class="font-weight-bold"
                         >Category</label
                       >
@@ -646,7 +613,7 @@
                         class="custom-select"
                         required></select>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group col-md-6">
                       <label for="edit_brand_id" class="font-weight-bold"
                         >Brand</label
                       >
@@ -656,18 +623,20 @@
                         class="custom-select"
                         required></select>
                     </div>
-                    <div class="form-group">
-                      <label for="edit_product_name" class="font-weight-bold"
-                        >Product Name</label
-                      >
-                      <input
-                        type="text"
-                        class="form-control"
-                        id="edit_product_name"
-                        name="edit_product_name"
-                        required />
-                    </div>
-                    <div class="form-group">
+                  </div>
+                  <div class="form-group">
+                    <label for="edit_product_name" class="font-weight-bold"
+                      >Product Name</label
+                    >
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="edit_product_name"
+                      name="edit_product_name"
+                      required />
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group col-md-6">
                       <label for="edit_product_price" class="font-weight-bold"
                         >Price</label
                       >
@@ -678,20 +647,7 @@
                         name="edit_product_price"
                         required />
                     </div>
-                    <div class="form-group">
-                      <label
-                        for="edit_product_description"
-                        class="font-weight-bold"
-                        >Description</label
-                      >
-                      <textarea
-                        class="form-control"
-                        id="edit_product_description"
-                        name="edit_product_description"
-                        rows="4"
-                        required></textarea>
-                    </div>
-                    <div class="form-group">
+                    <div class="form-group col-md-6">
                       <label for="edit_stock_quantity" class="font-weight-bold"
                         >Quantity</label
                       >
@@ -702,36 +658,38 @@
                         name="edit_stock_quantity"
                         required />
                     </div>
-                    <div class="form-group">
-                      <label for="edit_status" class="font-weight-bold"
-                        >Product Status</label
-                      >
-                      <select
-                        name="edit_status"
-                        id="edit_status"
-                        class="custom-select">
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="out_of_stock">Out of Stock</option>
-                      </select>
-                      <small class="text-muted"
-                        >Zero stock will force the out-of-stock status.</small
-                      >
-                    </div>
-                    <div class="form-group">
-                      <label for="edit_image" class="font-weight-bold"
-                        >Image</label
-                      >
-                      <input
-                        type="file"
-                        class="form-control"
-                        id="edit_image"
-                        name="image" />
-                      <small class="text-muted"
-                        >Leave blank to keep current image.</small
-                      >
-                    </div>
-                    <div class="form-group">
+                  </div>
+                  <div class="form-group">
+                    <label
+                      for="edit_product_description"
+                      class="font-weight-bold"
+                      >Description</label
+                    >
+                    <textarea
+                      class="form-control"
+                      id="edit_product_description"
+                      name="edit_product_description"
+                      rows="4"
+                      required></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="edit_status" class="font-weight-bold"
+                      >Product Status</label
+                    >
+                    <select
+                      name="edit_status"
+                      id="edit_status"
+                      class="custom-select">
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                      <option value="out_of_stock">Out of Stock</option>
+                    </select>
+                    <small class="text-muted"
+                      >Zero stock will force the out-of-stock status.</small
+                    >
+                  </div>
+                  <div class="form-group">
+                    <div class="mb-2">
                       <img
                         id="edit_image_preview"
                         src=""
@@ -743,23 +701,34 @@
                           object-fit: cover;
                         " />
                     </div>
-                    <div class="modal-footer">
-                      <button
-                        type="submit"
-                        class="btn btn-primary"
-                        id="updateProductBtn">
-                        Update
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-secondary"
-                        data-dismiss="modal">
-                        Close
-                      </button>
-                    </div>
-                  </form>
+                    <label for="edit_image" class="font-weight-bold"
+                      >Replacement image (optional)</label
+                    >
+                    <input
+                      type="file"
+                      class="form-control"
+                      id="edit_image"
+                      name="image" />
+                    <small class="text-muted"
+                      >Leave blank to keep current image.</small
+                    >
+                  </div>
                 </div>
-              </div>
+                <div class="modal-footer">
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    id="updateProductBtn">
+                    Update
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-dismiss="modal">
+                    Close
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
 
