@@ -1667,6 +1667,7 @@ $(document).ready(function () {
         $("#edit_product_price").val(product.product_price || "");
         $("#edit_product_description").val(product.product_description || "");
         $("#edit_stock_quantity").val(product.stock_quantity ?? 0);
+        $("#edit_original_stock_quantity").val(product.stock_quantity ?? 0);
         $("#edit_status").val(product.status || "active");
 
         if (product.image) {

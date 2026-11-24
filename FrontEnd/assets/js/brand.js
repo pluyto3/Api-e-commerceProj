@@ -291,7 +291,8 @@ function load_user() {
   const $adminDashboard = $("#adminDashboard");
   const $navbarProfileImage = $("#navbarProfileImage");
   const $defaultProfileIcon = $("#defaultProfileIcon");
-  const $addBrandSection = $(".add_brand");
+  const $addBrandSection = $("#addBrandSection");
+  const $addBrandButton = $addBrandSection.find(".add_brand");
   const $sidebarAccounts = $("#sidebarAccounts");
   const $sidebarSupportInbox = $("#sidebarSupportInbox");
 
@@ -307,7 +308,8 @@ function load_user() {
     $adminDashboard.hide();
     $navbarProfileImage.hide();
     $defaultProfileIcon.show();
-    $addBrandSection.hide();
+    $addBrandSection.addClass("d-none");
+    $addBrandButton.hide();
     $sidebarAccounts.hide();
     $sidebarSupportInbox.hide();
     return;
@@ -337,12 +339,18 @@ function load_user() {
     $adminDashboard.hide();
   }
 
-  // Show "Create Brand" button only to sellers
+  // Creation is authorized for sellers and administrators by the API.
+  if (role === "seller" || role === "admin") {
+    $addBrandSection.removeClass("d-none");
+    $addBrandButton.show();
+  } else {
+    $addBrandSection.addClass("d-none");
+    $addBrandButton.hide();
+  }
+
   if (role === "seller") {
-    $addBrandSection.show();
     $sidebarAccounts.hide();
   } else {
-    $addBrandSection.hide();
     $sidebarAccounts.show();
   }
 
@@ -450,6 +458,10 @@ function getBrandDescriptionCell(brand, status) {
 // Brand Availability Cell
 // =======================================
 function getBrandAvailabilityCell(brand, status) {
+  if (status === "pending") {
+    return `<span class="text-muted">Awaiting Approval</span>`;
+  }
+
   if (status !== "approved") {
     return `<span class="text-muted">N/A</span>`;
   }
@@ -463,6 +475,7 @@ function getBrandAvailabilityCell(brand, status) {
 function getBrandActionButtons(brand, status) {
   const brandId = brand.brand_id || brand.id || "";
   const active = isBrandActive(brand.is_active);
+  const canManage = role === "admin" || (role === "seller" && isBrandOwnedByCurrentSeller(brand));
 
   const targetModal =
     status === "pending" ? "#brandApprovalModal" : "#brandApprovedDetailsModal";
@@ -477,7 +490,7 @@ function getBrandActionButtons(brand, status) {
     </button>
   `;
 
-  if (role === "seller" && status === "pending") {
+  if (role === "seller" && canManage && status === "pending") {
     buttons += `
       <button class="btn btn-sm btn-primary editBtn" data-id="${brandId}">
         <i class="fas fa-edit"></i> Edit
@@ -485,13 +498,15 @@ function getBrandActionButtons(brand, status) {
     `;
   }
 
-  if (role === "seller" && status === "approved") {
+  if (role === "seller" && canManage && status === "approved") {
     buttons += `
       <button class="btn btn-sm btn-warning request-edit-btn" data-id="${brandId}">
         <i class="fas fa-edit"></i> Request Edit
       </button>
     `;
+  }
 
+  if (canManage && status === "approved") {
     if (active) {
       buttons += `
         <button
@@ -513,10 +528,18 @@ function getBrandActionButtons(brand, status) {
     }
   }
 
-  if (role === "seller" && status === "rejected") {
+  if (role === "seller" && canManage && status === "rejected") {
     buttons += `
       <button class="btn btn-sm btn-warning resubmit-brand-btn" data-id="${brandId}">
         <i class="fas fa-redo"></i> Edit & Resubmit
+      </button>
+    `;
+  }
+
+  if (canManage && brand.deletion_eligible === true) {
+    buttons += `
+      <button class="btn btn-sm btn-danger deleteBtn" data-id="${brandId}">
+        <i class="fas fa-trash-alt"></i> Delete Permanently
       </button>
     `;
   }
@@ -791,11 +814,97 @@ $(document).ready(function () {
   // -------------------------------
   // Create Brand
   // -------------------------------
+  const createBrandForm = $("#brandForm")[0];
+  const createBrandImage = createBrandForm.querySelector('input[name="image"]');
+  const createBrandPreview = document.getElementById("createBrandImagePreview");
+  let createBrandPreviewUrl = null;
+  let createBrandPreviewRevision = 0;
+  let createBrandSubmitting = false;
+
+  function clearCreateBrandPreview() {
+    createBrandPreviewRevision++;
+    createBrandPreview.onload = null;
+    createBrandPreview.onerror = null;
+    createBrandPreview.hidden = true;
+    createBrandPreview.removeAttribute("src");
+    if (createBrandPreviewUrl) {
+      URL.revokeObjectURL(createBrandPreviewUrl);
+      createBrandPreviewUrl = null;
+    }
+    createBrandImage.setCustomValidity("");
+    $("#createBrandImageError").text("");
+  }
+
+  function setCreateBrandState() {
+    const isAdmin = role === "admin";
+    const notice = isAdmin
+      ? "Brands created by administrators are approved immediately."
+      : role === "seller"
+        ? "New brands require administrator approval before they become available for use. Your submitted brand will have Pending status until reviewed."
+        : "Please check the approval process before submitting a brand.";
+    $("#createBrandApprovalNotice").text(notice);
+    const label = role === "seller" ? "Submit for Review" : "Create Brand";
+    $("#createBrand")
+      .prop("disabled", createBrandSubmitting)
+      .text(createBrandSubmitting ? "Submitting..." : label);
+  }
+
+  $("#brandModal").on("show.bs.modal", setCreateBrandState);
+  $("#brandForm").on("reset", clearCreateBrandPreview);
+  $(createBrandImage).on("change", function () {
+    clearCreateBrandPreview();
+    const file = this.files && this.files[0];
+    if (!file) return;
+
+    const revision = createBrandPreviewRevision;
+    const invalidMessage = "Choose a valid JPEG, PNG, or GIF image.";
+    createBrandImage.setCustomValidity("Checking image. Please wait.");
+    file.slice(0, 12).arrayBuffer().then((buffer) => {
+      if (revision !== createBrandPreviewRevision) return;
+      const bytes = new Uint8Array(buffer);
+      const jpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const png = bytes.length >= 8 &&
+        [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => bytes[index] === byte);
+      const gif = bytes.length >= 6 &&
+        ["GIF87a", "GIF89a"].includes(String.fromCharCode(...bytes.slice(0, 6)));
+      if (!jpeg && !png && !gif) {
+        createBrandImage.setCustomValidity(invalidMessage);
+        $("#createBrandImageError").text(invalidMessage);
+        return;
+      }
+
+      createBrandPreviewUrl = URL.createObjectURL(file);
+      createBrandPreview.onload = function () {
+        if (revision === createBrandPreviewRevision) {
+          createBrandImage.setCustomValidity("");
+        }
+      };
+      createBrandPreview.onerror = function () {
+        if (revision !== createBrandPreviewRevision) return;
+        clearCreateBrandPreview();
+        createBrandImage.setCustomValidity(invalidMessage);
+        $("#createBrandImageError").text(invalidMessage);
+      };
+      createBrandPreview.src = createBrandPreviewUrl;
+      createBrandPreview.hidden = false;
+    }).catch(() => {
+      if (revision !== createBrandPreviewRevision) return;
+      createBrandImage.setCustomValidity(invalidMessage);
+      $("#createBrandImageError").text(invalidMessage);
+    });
+  });
+
   $("#brandForm").on("submit", function (e) {
     e.preventDefault();
+    if (createBrandSubmitting) return;
+    if (!this.checkValidity()) {
+      this.reportValidity();
+      return;
+    }
 
     const fd = new FormData(this);
-    $("#createBrand").text("Adding...");
+    createBrandSubmitting = true;
+    setCreateBrandState();
 
     $.ajax({
       url: `${ip}/api/brands`,
@@ -807,22 +916,40 @@ $(document).ready(function () {
       data: fd,
       processData: false,
       contentType: false,
-      success: function () {
+      success: function (response) {
+        createBrandForm.reset();
+        const status = String(response?.brand?.status || "").toLowerCase();
+        const message = status === "pending"
+          ? "Your brand was submitted and is pending administrator review."
+          : status === "approved"
+            ? "Your brand was created and is approved."
+            : "Your brand was submitted. Check its approval status in Brand Management.";
         Swal.fire({
           icon: "success",
-          title: "Brand Added Successfully",
+          title: "Brand Submitted",
+          text: message,
           showConfirmButton: false,
         }).then(() => {
-          $("#createBrand").text("Add");
-          $("#brandForm")[0].reset();
           location.reload();
         });
       },
       error: function (xhr) {
+        createBrandSubmitting = false;
+        setCreateBrandState();
+        const errors = xhr.responseJSON?.errors || {};
+        const message = xhr.status === 422
+          ? errors.name
+            ? "Check the brand name; it may already be in use."
+            : errors.image
+              ? "Check the image and try a JPEG, PNG, or GIF within the allowed size."
+              : "Check the entered details and try again."
+          : xhr.status === 0
+            ? "Unable to connect. Check your connection and try again."
+            : "Unable to create the brand. Please try again.";
         Swal.fire({
           icon: "error",
           title: "Error Adding Brand",
-          text: xhr.responseText,
+          text: message,
         });
       },
     });
@@ -1393,8 +1520,26 @@ $(document).ready(function () {
   // =======================================
   // Open Brand Edit Modal
   // =======================================
+  let editBrandSubmitting = false;
+  let editBrandOpenRequest = 0;
+
+  function setEditBrandSubmitState(mode) {
+    const labels = {
+      "request-edit": '<i class="fas fa-paper-plane"></i> Submit for Review',
+      resubmit: '<i class="fas fa-redo"></i> Resubmit for Review',
+      edit: '<i class="fas fa-save"></i> Update',
+    };
+
+    $("#editBrand").prop("disabled", editBrandSubmitting);
+    if (editBrandSubmitting) {
+      $("#editBrand").text("Submitting...");
+    } else {
+      $("#editBrand").html(labels[mode] || labels.edit);
+    }
+  }
+
   function openBrandEditModal(brandId, mode = "edit") {
-    $("#brand_id").val(brandId);
+    const openRequest = ++editBrandOpenRequest;
 
     $.ajax({
       url: `${ip}/api/brands/${brandId}`,
@@ -1405,10 +1550,26 @@ $(document).ready(function () {
       },
 
       success: function (res) {
+        if (openRequest !== editBrandOpenRequest) return;
         const brand = res.data ?? res;
+        const status = String(brand.status || brand.approval_status || "")
+          .trim()
+          .toLowerCase();
+        const notices = {
+          pending: "This brand is awaiting administrator approval. You can update its details while it is pending.",
+          approved: "Changes to approved brands require administrator review. Submitting changes will return this brand to Pending status.",
+          rejected: "This brand was rejected. Update its details and resubmit it for administrator review.",
+        };
 
+        $("#brand_id").val(brandId);
         $("#editName").val(brand.name || "");
         $("#editDescription").val(brand.description || "");
+        $("#editBrandForm").find('input[name="image"]').val("");
+        $("#editBrandApprovalNotice").text(
+          Object.prototype.hasOwnProperty.call(notices, status)
+            ? notices[status]
+            : "Approval status is unavailable. Please check the brand's status before submitting changes.",
+        );
 
         if (brand.image) {
           $("#currentImagePreview")
@@ -1423,26 +1584,18 @@ $(document).ready(function () {
 
         if (mode === "request-edit") {
           $("#editBrandModal .modal-title").text("Request Brand Update");
-
-          $("#editBrand").html(
-            '<i class="fas fa-paper-plane"></i> Submit for Review',
-          );
         } else if (mode === "resubmit") {
           $("#editBrandModal .modal-title").text("Edit and Resubmit Brand");
-
-          $("#editBrand").html(
-            '<i class="fas fa-redo"></i> Resubmit for Review',
-          );
         } else {
           $("#editBrandModal .modal-title").text("Edit Pending Brand");
-
-          $("#editBrand").html('<i class="fas fa-save"></i> Update');
         }
+        setEditBrandSubmitState(mode);
 
         $("#editBrandModal").modal("show");
       },
 
       error: function (xhr) {
+        if (openRequest !== editBrandOpenRequest) return;
         Swal.fire(
           "Error",
           getAjaxErrorMessage(xhr, "Failed to fetch brand details"),
@@ -1537,11 +1690,13 @@ $(document).ready(function () {
   // -------------------------------
   $("#editBrandForm").on("submit", function (e) {
     e.preventDefault();
+    if (editBrandSubmitting) return;
 
     const fd = new FormData(this);
     const mode = $(this).data("edit-mode") || "edit";
 
-    $("#editBrand").prop("disabled", true).text("Submitting...");
+    editBrandSubmitting = true;
+    setEditBrandSubmitState(mode);
 
     $.ajax({
       url: `${ip}/api/brands/${$("#brand_id").val()}`,
@@ -1577,7 +1732,8 @@ $(document).ready(function () {
       },
 
       error: function (xhr) {
-        $("#editBrand").prop("disabled", false);
+        editBrandSubmitting = false;
+        setEditBrandSubmitState($("#editBrandForm").data("edit-mode") || "edit");
 
         Swal.fire(
           "Error",
@@ -1596,11 +1752,11 @@ $(document).ready(function () {
     const brand_id = $(this).data("id");
 
     Swal.fire({
-      title: "Are you sure?",
-      text: "You won't be able to revert this!",
+      title: "Permanently Delete Brand?",
+      text: "This permanently deletes the brand and cannot be undone. Brands referenced by products or edit history cannot be deleted.",
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Yes, delete it!",
+      confirmButtonText: "Delete Permanently",
     }).then((result) => {
       if (result.isConfirmed) {
         $.ajax({
@@ -1616,7 +1772,7 @@ $(document).ready(function () {
             });
           },
           error: function (xhr) {
-            Swal.fire("Error", xhr.responseText, "error");
+            Swal.fire("Error", getAjaxErrorMessage(xhr, "Unable to delete brand."), "error");
           },
         });
       }
@@ -1661,7 +1817,7 @@ $(document).ready(function () {
       title: isDeactivating ? "Deactivate Brand?" : "Reactivate Brand?",
 
       text: isDeactivating
-        ? "This brand will no longer be visible to customers. No brand data will be deleted."
+        ? "This shared brand may be used by other sellers. Their products may become unavailable, but existing products, carts and order records will not be deleted."
         : "This approved brand will become available to customers again.",
 
       icon: isDeactivating ? "warning" : "question",

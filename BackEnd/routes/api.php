@@ -113,8 +113,8 @@ Route::group(['prefix' => 'brands'], function($router) {
         Route::put('/{id}', 'updateBrands'); // Update a specific brand by ID
         Route::post('/{id}', 'updateBrands'); // Update a specific brand by ID
         Route::delete('/{id}', 'deleteBrands'); // Delete a specific brand by ID
-        Route::put('/{id}/deactivate', 'deactivateBrand')->middleware('admin.token'); // Deactivate a specific brand by ID
-        Route::put('/{id}/reactivate', 'reactivateBrand')->middleware('admin.token'); // Reactivate a specific brand by ID
+        Route::put('/{id}/deactivate', 'deactivateBrand'); // Authorized in controller
+        Route::put('/{id}/reactivate', 'reactivateBrand'); // Authorized in controller
     });
 });
 

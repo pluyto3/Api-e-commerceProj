@@ -1,5 +1,83 @@
 # Hanz-Go AI workflow handoff
 
+## BUG-BRAND-001 pre-commit corrections - 2026-11-25
+
+**Owner / scope:** Owner approved two bounded corrections on `fix/auth-ui-main-20261118`, HEAD `3c73f48684cbbb574b1d7f162012db58eb342e55`; preserve existing work and stash, and do not commit, push, merge, deploy or modify database records.
+
+**Verified in code / paths:** `FrontEnd/assets/js/brand.js` toggles the Create Brand parent and button together for seller/admin sessions, with initial and unauthorized states hidden; the API retains its active-account and role checks. `FrontEnd/product.html`, `FrontEnd/assets/js/product.js` and `BackEnd/app/Http/Controllers/ProductController.php` send the editor's original stock value, then compare it against the locked Product before an edit save. Stale stock returns 409, preserving the committed stock and form values; image movement is deferred until after the check. Existing Brand UI work, seller ownership and approval behavior are retained. `docs/TESTING.md`, this handoff and `docs/BACKLOG.md` record the work.
+
+**Compatibility / checks / risks:** Product edits now require `edit_original_stock_quantity`; older clients lacking it receive 422, so frontend/backend coordination and owner review are required. PHP/JS syntax, synthetic role transitions, mocked stock-save and 409 handler cases, stock/checkout source regressions and `git diff --check` passed; see `docs/TESTING.md` for exact limitations and the corrected first harness attempt. No browser, real database or concurrency test was performed. Separate absolute stock updates, lock/deadlock behavior, unprotected Brand history references, image collisions/orphans and target schema compatibility remain risks. Owner should review and test synthetic records only after confirming an isolated disposable target and backup; this is not production acceptance.
+
+## BUG-BRAND-001 simplified implementation - local review, 2026-11-25
+
+**Owner / approval:** Owner approved simplified local implementation on the existing branch, with no migration, database writes by Codex, commit, push, merge or deployment; owner and ChatGPT will conduct controlled browser tests. The prior Phase 1 restriction against implementation is superseded for this bounded task.
+
+**Verified in Git / scope:** `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`. Existing uncommitted UI-BRAND-001 through UI-BRAND-004 and stash were preserved; no branch or worktree created.
+
+**Changed paths / verified in code:** `BackEnd/routes/api.php`, Brand/Product/Cart/Checkout controllers, and `FrontEnd/assets/js/brand.js` add owner/admin lifecycle authorization, owner access to inactive approved Brands, advisory deletion eligibility, transaction/Brand locks and reference checks, coordinated assignment/checkout validation, cart Brand availability and scoped lifecycle actions. `docs/TESTING.md`, `docs/HANDOFF.md` and `docs/BACKLOG.md` record this work. Uploaded Brand images are intentionally retained after deletion to avoid deleting a shared or concurrently reused filename; safe cleanup is outstanding. No migration changed.
+
+**Checks / risks / next action:** PHP/JS syntax, in-memory synthetic controller authorization/reference, assignment, cart and checkout checks, synthetic frontend actions, route listing and `git diff --check` passed; see `docs/TESTING.md` for commands, harness corrections and limits. Same-session second-pass review is not independent QA. Local MariaDB `ecommerce` connection identity was confirmed read-only, but isolation, records and a suitable backup were not verified. No database writes or real integration/concurrency tests ran. The unprotected edit-request Brand reference, FK cascade behavior, uncoordinated writers, checkout/cancellation deadlocks and product upload cleanup remain risks. Controlled manual testing is gated on owner verification of an isolated disposable target, suitable backup and synthetic-only records; do not claim production-level safety without integration evidence. Owner review/acceptance remains pending.
+
+## BUG-BRAND-001 Phase 1 - read-only audit, 2026-11-24
+
+**Owner / approval:** Owner approved read-only schema/environment investigation only. No application fix, schema or database mutation, test database/account creation, commit, push, merge or deployment was authorized or performed. Phase 2 requires owner/ChatGPT review and separate approval.
+
+**VERIFIED:** `C:/xampp/htdocs/Api-e-commerceProj`, existing branch `fix/auth-ui-main-20261118`, baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`. Local XAMPP MariaDB 10.4.32 listens on `0.0.0.0:3306`; Laravel targets loopback `ecommerce`, which is not classified disposable. The `hanzgo_brand_lifecycle_test` schema is absent; no restricted account or isolated test environment was verified. Local metadata confirms InnoDB lifecycle tables and cascading Brand → Product → cart/order/checkout/edit-request references; `product_edit_requests.brand_id` has neither a Brand FK nor leading index. Detailed constraint names, rules, source comparison and command evidence are in `docs/TESTING.md`.
+
+**INFERRED / PROPOSED:** Current nontransactional delete, assignment and unlocked Brand checkout checks permit unsafe interleavings; uncoordinated writers and unprotected historical references limit any no-migration guarantee. A deterministic multi-row locking/current-read protocol and isolated two-connection tests are proposed. Restrictive schema hardening is the recommended durable target after separate approval, orphan/history audit and rollback planning; code-only mitigation requires explicit coverage limits. Existing checkout/cancellation lock order and image-file sharing require review. The actual deployed schema and production isolation remain unverified.
+
+**Next action:** Owner and ChatGPT review Phase 1, decide Phase 2 scope and migration policy, and separately authorize provision of an isolated, least-privilege disposable MySQL-compatible environment. `docs/TESTING.md` documents prerequisites and race scenarios. Only `docs/TESTING.md`, `docs/HANDOFF.md`, and `docs/BACKLOG.md` changed in this task; prior uncommitted UI-BRAND-001 through UI-BRAND-004 work and the stash remain intact. No customer records were queried.
+
+## BUG-BRAND-001 - stopped for relationship and security review, 2026-11-24
+
+**Owner / approval:** Owner approved local implementation but explicitly required a stop for database relationship or security contradictions. No application implementation, commit, push, merge or deployment was performed. Owner review is required before proceeding with a safe design.
+
+**Verified in Git / changed paths:** Existing `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`. This review updates only `docs/TESTING.md`, `docs/HANDOFF.md` and `docs/BACKLOG.md`; existing uncommitted UI-BRAND-001 through UI-BRAND-004 work and stash were retained. No branch or worktree created.
+
+**Verified in repository source / risk:** Brand deletion can cascade to products and their order/checkout items; product edit requests hold a separate brand ID without a brand foreign key in the migration. The existing deletion check/image removal are not concurrency-safe; checkout checks brand activity without locking the brand, and cart availability omits brand activity. Deployed schema, data and concurrent behavior are not verified. See `docs/TESTING.md` for evidence and exact checks.
+
+**Next action:** Owner and reviewer should resolve the historical-reference and concurrency strategy, including affected product/cart/checkout writers and database constraints, within explicitly approved scope and a disposable MySQL-compatible environment. PHP and JavaScript syntax, isolated-config route listing and `git diff --check` passed; no ownership or database integration tests ran. Prior UI Brand limitations remain.
+
+## UI-BRAND-004 - local review, 2026-11-24
+
+**Owner / approval:** Human owner approved the bounded Pending availability label. Codex implemented it locally and performed a separate same-session second-pass review; human acceptance is pending. No commit, push, merge or deployment is authorized.
+
+**Verified in Git / scope:** `C:/xampp/htdocs/Api-e-commerceProj`, existing branch `fix/auth-ui-main-20261118`, committed baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`. Existing uncommitted UI-BRAND-001/002/003 work and the existing stash were retained. No branch or worktree was created.
+
+**Changed paths / verified in code:** `FrontEnd/assets/js/brand.js` returns the existing muted text markup with `Awaiting Approval` for Pending brands; approved activity badges and rejected/other `N/A` behavior remain. `docs/TESTING.md` and this handoff record the evidence. Pre-task source hashes confirm prior uncommitted Brand source changes were retained.
+
+**Checks / risks / next action:** Node REPL syntax and synthetic availability-helper/card checks passed for pending, approved active/inactive, rejected and unknown statuses; source-preservation checks and `git diff --check` passed. Details and the initial REPL reset are in `docs/TESTING.md`. Same-session review is not independent QA. No browser, real API or database test was performed; the owner should verify with synthetic brands in a confirmed isolated environment and accept before any separately authorized merge or deployment. Prior Brand task limitations remain.
+
+## UI-BRAND-003 - local review, 2026-11-24
+
+**Owner / approval:** The human owner approved this bounded Create Brand modal refresh. Codex implemented it locally and performed a separate same-session second-pass review; human acceptance is pending. No commit, push, merge or deployment is authorized.
+
+**Verified in Git / scope:** `C:/xampp/htdocs/Api-e-commerceProj`, existing branch `fix/auth-ui-main-20261118`, committed baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`. The existing uncommitted UI-BRAND-001/002 changes and stash were retained; no branch, worktree, clone or project folder was created.
+
+**Changed paths / verified in code:** `FrontEnd/brand.html`, `FrontEnd/assets/css/responsive-fixes.css` and `FrontEnd/assets/js/brand.js` refresh the create modal, role-specific notice and submit state, required image preview and safe error/success handling while keeping the authenticated POST/FormData contract. `docs/TESTING.md` and this handoff record the checks. No backend, Product Management or role visibility logic was changed. Pre-task source blobs were reconstructed to verify prior changes remain intact.
+
+**Checks / risks / next action:** Node REPL syntax and synthetic role, image, reset, failure/retry/success and duplicate checks passed; PHP DOM/field and source-preservation checks, targeted CSS checks and `git diff --check` passed. The same-session review is not independent QA. Browser rendering, native validation, real image decoding, API and database behavior remain unverified. Existing source has a `d-none` parent on the Create Brand button, while role code changes only its child and hides it for admins; actual entry-point visibility needs owner verification and may require a separate scoped correction. See `docs/TESTING.md` for evidence and limitations. The owner should test in a confirmed isolated environment and accept before any separately authorized merge or deployment.
+
+## UI-BRAND-002 - local review, 2026-11-24
+
+**Owner / approval:** The human owner approved the bounded Brand edit modal change. Codex implemented it locally and performed a separate same-session second-pass review; human acceptance is pending. No commit, push, merge or deployment is authorized.
+
+**Verified in Git / scope:** Existing `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, committed baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`. The pre-existing uncommitted UI-BRAND-001 changes and existing stash were retained; no branch, worktree, clone or folder was created.
+
+**Changed paths / verified in code:** `FrontEnd/brand.html` restructures only the existing edit modal into a wider scrollable form with a notice, compact current-image section, optional replacement upload and footer. `FrontEnd/assets/css/responsive-fixes.css` adds modal-scoped styles. `FrontEnd/assets/js/brand.js` selects status notices, resets the file input and submit state, prevents duplicate in-flight submissions and ignores stale detail responses; the existing mode confirmations, POST/FormData/authentication contract and success notification/refresh remain. `docs/TESTING.md` and this handoff record the evidence. No Product Management or backend source was changed.
+
+**Checks / risks / next action:** Node REPL syntax and synthetic mode, failure/retry/success, duplicate and reopen checks passed; PHP DOM/baseline and targeted CSS checks passed, including preservation of the earlier UI-BRAND-001 CSS blob; `git diff --check` passed. Details and initial comparison-harness correction are in `docs/TESTING.md`. The same-session review is not independent QA. Browser rendering, scrolling, native file selection, real API and database behavior are not verified; the owner should test synthetic records in a confirmed isolated environment and accept before any separately authorized merge or deployment.
+
+## UI-BRAND-001 - local review, 2026-11-24
+
+**Owner / approval:** Human owner approved the bounded Brand Management alignment. Codex implemented it locally and performed a separate same-session second-pass review; human acceptance remains pending. No commit, push, merge or deployment is authorized.
+
+**Verified in Git / scope:** `C:/xampp/htdocs/Api-e-commerceProj`, existing branch `fix/auth-ui-main-20261118`, baseline `3c73f48684cbbb574b1d7f162012db58eb342e55`; the working tree was clean at the start and the existing stash was retained. No branch, worktree or folder was created.
+
+**Changed paths / verified in code:** `FrontEnd/assets/css/responsive-fixes.css` makes brand-card content a flex column and positions its action row at the bottom and right; the existing narrow-screen full-width button rule remains. Shared card markup means the same alignment also applies to administrator cards. `docs/TESTING.md` and this handoff record the evidence. The referenced ChatGPT patch was not included in the request, so the stated behavior was used as the specification. No Product Management or backend source was changed.
+
+**Checks / risks / next action:** Node REPL parsed `brand.js`, exercised the actual renderer with synthetic approved active, approved inactive, pending and rejected seller cards, and checked action order and delegated binding source. Targeted CSS brace, declaration and narrow-screen rule checks and `git diff --check` passed. Browser automation could not be loaded, and no visual or live API/database test was performed; details are in `docs/TESTING.md`. The same-session review is not independent QA. The owner should review the diff and verify desktop and narrow-screen layouts with synthetic data in a confirmed isolated environment before acceptance and any separately authorized merge or deployment.
+
 ## Consolidated seller UI commit/push authorization - 2026-11-22
 
 **Owner / approval:** The owner authorized one commit and normal push of UI-DASH-001, UI-PRODUCT-EDIT-001, UI-PRODUCT-CREATE-001 and UI-PRODUCT-EDIT-002 on `fix/auth-ui-main-20261118`. This supersedes the earlier no-commit/no-push instructions for these changes only. No merge or production deployment is authorized; a branch push may trigger a Vercel preview.

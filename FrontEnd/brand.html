@@ -450,11 +450,18 @@
               tabindex="-1"
               role="dialog"
               aria-labelledby="brandModalLabel">
-              <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
+              <div
+                class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+                role="document">
+                <form
+                  class="modal-content"
+                  action="#"
+                  method="POST"
+                  id="brandForm"
+                  enctype="multipart/form-data">
                   <div class="modal-header">
                     <h5 class="modal-title" id="brandModalLabel">
-                      Add a New Brand
+                      Create Brand
                     </h5>
                     <button
                       type="button"
@@ -465,64 +472,68 @@
                     </button>
                   </div>
                   <div class="modal-body">
-                    <form
-                      action="#"
-                      method="POST"
-                      id="brandForm"
-                      enctype="multipart/form-data">
-                      <div class="form-group">
-                        <label for="name" class="font-weight-bold"
-                          >Brand Name</label
-                        >
-                        <input
-                          type="text"
-                          class="form-control"
-                          id="name"
-                          name="name"
-                          placeholder="Enter category name "
-                          required />
-                      </div>
-                      <div class="form-group">
-                        <label for="image" class="font-weight-bold"
-                          >Image</label
-                        >
+                    <p class="alert alert-info" id="createBrandApprovalNotice">
+                      Please check the approval process before submitting a brand.
+                    </p>
+                    <div class="form-group">
+                      <label for="name" class="font-weight-bold"
+                        >Brand Name</label
+                      >
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="name"
+                        name="name"
+                        placeholder="Enter brand name"
+                        required />
+                    </div>
+                    <div class="form-group">
+                      <label for="description" class="font-weight-bold"
+                        >Description</label
+                      >
+                      <textarea
+                        class="form-control"
+                        id="description"
+                        name="description"
+                        rows="3"
+                        placeholder="Enter brand description "
+                        required></textarea>
+                    </div>
+                    <div class="form-group mb-0">
+                      <label class="font-weight-bold d-block">
+                        Brand Image (required)
                         <input
                           type="file"
                           class="form-control"
                           id="image"
                           name="image"
-                          placeholder="Enter Image "
+                          accept="image/jpeg,image/png,image/gif"
                           required />
-                      </div>
-                      <div class="form-group">
-                        <label for="description" class="font-weight-bold"
-                          >Description</label
-                        >
-                        <textarea
-                          class="form-control"
-                          id="description"
-                          name="description"
-                          rows="3"
-                          placeholder="Enter brand description "
-                          required></textarea>
-                      </div>
-                      <div class="modal-footer">
-                        <button
-                          type="submit"
-                          class="btn btn-primary create"
-                          id="createBrand">
-                          Add
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-danger closeBtn"
-                          data-dismiss="modal">
-                          Close
-                        </button>
-                      </div>
-                    </form>
+                      </label>
+                      <small class="form-text text-muted">JPEG, PNG, or GIF.</small>
+                      <small class="form-text text-danger" id="createBrandImageError" role="alert"></small>
+                      <img
+                        id="createBrandImagePreview"
+                        class="mt-2"
+                        alt="Selected brand image preview"
+                        hidden />
+                    </div>
                   </div>
-                </div>
+                  <div class="modal-footer">
+                    <button
+                      type="button"
+                      class="btn btn-danger closeBtn"
+                      data-dismiss="modal">
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      class="btn btn-primary create"
+                      id="createBrand">
+                      Create Brand
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
 
@@ -631,8 +642,15 @@
               id="editBrandModal"
               tabindex="-1"
               aria-labelledby="editBrandModalLabel">
-              <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content">
+              <div
+                class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+                role="document">
+                <form
+                  class="modal-content"
+                  action="#"
+                  method="POST"
+                  id="editBrandForm"
+                  enctype="multipart/form-data">
                   <div class="modal-header">
                     <h5 class="modal-title" id="editBrandModalLabel">
                       Edit Brand
@@ -646,69 +664,74 @@
                     </button>
                   </div>
                   <div class="modal-body">
-                    <form
-                      action="#"
-                      method="POST"
-                      id="editBrandForm"
-                      enctype="multipart/form-data">
-                      <div class="form-group">
-                        <input
-                          type="hidden"
-                          class="form-control"
-                          id="brand_id"
-                          name="brand_id" />
-                        <input type="hidden" name="_method" value="PUT" />
-                        <label for="editName" class="font-weight-bold"
-                          >Brand Name</label
-                        >
-                        <input
-                          type="text"
-                          class="form-control"
-                          id="editName"
-                          name="editName"
-                          placeholder="Enter brand name " />
-                        <label for="editDescription" class="font-weight-bold"
-                          >Description</label
-                        >
-                        <textarea
-                          class="form-control"
-                          id="editDescription"
-                          name="editDescription"
-                          placeholder="Enter brand description "
-                          rows="3"></textarea>
-                        <label for="image" class="font-weight-bold"
-                          >Images</label
-                        >
+                    <input
+                      type="hidden"
+                      class="form-control"
+                      id="brand_id"
+                      name="brand_id" />
+                    <input type="hidden" name="_method" value="PUT" />
+                    <p class="alert alert-info" id="editBrandApprovalNotice">
+                      Approval status is unavailable. Please check the brand's status before submitting changes.
+                    </p>
+                    <div class="form-group">
+                      <label for="editName" class="font-weight-bold"
+                        >Brand Name</label
+                      >
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="editName"
+                        name="editName"
+                        placeholder="Enter brand name " />
+                    </div>
+                    <div class="form-group">
+                      <label for="editDescription" class="font-weight-bold"
+                        >Description</label
+                      >
+                      <textarea
+                        class="form-control"
+                        id="editDescription"
+                        name="editDescription"
+                        placeholder="Enter brand description "
+                        rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <p class="font-weight-bold mb-2">Current Image</p>
+                      <img
+                        id="currentImagePreview"
+                        alt="Current Brand Image"
+                        class="brand-current-image" />
+                    </div>
+                    <div class="form-group mb-0">
+                      <label class="font-weight-bold d-block">
+                        Replacement Image (optional)
                         <input
                           type="file"
                           class="form-control"
                           id="image"
                           name="image"
                           placeholder="Enter image " />
-                        <p class="font-weight-bold mt-3 mb-2">Current Image</p>
-                        <img
-                          id="currentImagePreview"
-                          alt="Current Brand Image"
-                          class="brand-current-image" />
-                      </div>
-                      <div class="modal-footer">
-                        <button
-                          type="submit"
-                          class="btn btn-primary editBrand"
-                          id="editBrand">
-                          Update
-                        </button>
-                        <button
-                          type="button"
-                          src=""
-                          class="btn btn-danger"
-                          data-dismiss="modal">
-                          Close
-                        </button>
-                      </div>
-                    </form>
+                      </label>
+                      <small class="form-text text-muted"
+                        >Leave blank to keep the current image.</small
+                      >
+                    </div>
                   </div>
-                </div>
+                  <div class="modal-footer">
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      data-dismiss="modal">
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      class="btn btn-primary editBrand"
+                      id="editBrand">
+                      Update
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
 
