@@ -1,5 +1,19 @@
 # Hanz-Go AI workflow handoff
 
+## Separate admin-only seller lookup guard - documentation update, 2026-11-27
+
+**Owner / scope:** Owner supplied completed browser regression results and approved these documentation additions with corrected screenshot provenance. The proposed code change is separate from committed BUG-BRAND-001 correction `3d10d20b36326c41971c5cef47dbcc3af0f4766e`. Only `docs/TESTING.md` and `docs/HANDOFF.md` are changed by this task; staging and commit remain unauthorized.
+
+**Verified in Git before editing:** Repository `C:/xampp/htdocs/e-commerce`, branch `fix/auth-ui-main-20261118`, HEAD `3d10d20b36326c41971c5cef47dbcc3af0f4766e`; index empty. `brand.js` and `product.js` remain modified, `.worktrees/` remains untracked, and three stashes remain present.
+
+**Proposed commit scope:** Only the `FrontEnd/assets/js/brand.js` invocation hunk that calls `loadSellerLookup()` when `role === "admin"`, plus approved additions to `docs/TESTING.md` and this handoff. Exclude every unrelated Brand formatting hunk and all remaining `product.js` changes. Existing server authorization is unchanged.
+
+**Owner-reported manual results:** SELLER-04AH/AI PASS: both sellers displayed correct brands/ownership controls without lookup requests. SELLER-04AJ PASS: administrator lookup HTTP 200 and correct records/controls. SELLER-04AK PASS: blocked lookup did not prevent brand display; blocking was removed and HTTP 200 restored. SELLER-04AL/AM PASS: signed-out visitor/customer denied access without lookup requests. SELLER-04AN PASS within access-control scope for missing-token access denial: the screenshot confirms redirection to Login; token deletion was owner-reported, and no lookup request was observed. Administrator role-cookie retention was not independently verified, and direct backend invalid-token rejection was not exercised. See `docs/TESTING.md` for the case ledger.
+
+**Provenance / checks:** The human owner manually tested SELLER-04AH through SELLER-04AN on November 27, 2026. ChatGPT reviewed owner-provided screenshots for SELLER-04AH, SELLER-04AJ, SELLER-04AK, SELLER-04AL, SELLER-04AM and SELLER-04AN; SELLER-04AI is owner-reported PASS without independently reviewed screenshot evidence. Screenshot observations cover visible UI and Network results only. Codex did not execute the browser tests or independently inspect screenshots. Session details, backend authorization and database state were not independently verified except within the explicitly documented observations. `node --check FrontEnd/assets/js/brand.js` and `git diff --check` passed during proposal preparation. This is not independent QA or production acceptance.
+
+**Risks / next agent:** Review the applied documentation additions, then await separate owner approval for selective staging and commit. Preserve historical records, unrelated changes, `.worktrees/` and all stashes. Request suppression does not prove server-side rejection; stale role-cookie behavior, asynchronous name fallbacks and comprehensive authorization remain unverified beyond recorded evidence. Product-image 404 and Console token logging remain separate findings. Do not push, merge, deploy or perform database operations without authorization.
+
 ## BUG-BRAND-001 - November 27 local UI correction and consolidated manual evidence
 
 **Owner / authorization:** Human owner performed the reported browser tests and retains acceptance authority; ChatGPT reviewed owner-provided screenshots for the cases identified below; Codex implemented the separately approved bounded frontend correction and applied this approved documentation update. Additions are limited to `docs/TESTING.md` and `docs/HANDOFF.md`, with final owner review pending. No application, database, schema, stash, commit, push, merge or deployment action is authorized by this documentation task.

@@ -1,5 +1,29 @@
 # Hanz-Go testing and evidence
 
+## Admin-only seller lookup guard - manual regression evidence, 2026-11-27
+
+**Scope / status:** Separate frontend correction from BUG-BRAND-001 commit `3d10d20b36326c41971c5cef47dbcc3af0f4766e`. The functional invocation guard exists locally, uncommitted, in `FrontEnd/assets/js/brand.js`. After `load_user()`, only the admin role invokes `loadSellerLookup()`. Unrelated Brand formatting and remaining `product.js` formatting are excluded from the proposed commit.
+
+**Evidence provenance:** SELLER-04AH through SELLER-04AN were manually tested by the human owner on November 27, 2026. ChatGPT reviewed owner-provided screenshots for SELLER-04AH, SELLER-04AJ, SELLER-04AK, SELLER-04AL, SELLER-04AM and SELLER-04AN. SELLER-04AI is supported by the owner's reported test results without independently reviewed screenshot evidence. Screenshot observations are limited to visible UI and Network results. Codex did not execute these browser tests or independently inspect the screenshots. Session details, backend authorization and database state were not independently verified except within the explicitly documented observations. The exact runtime revision and effective API/database configuration were not independently verified by Codex.
+
+| Test ID | Owner-reported result | Observation / limit |
+|---|---|---|
+| SELLER-04AH | PASS | eljunSeller2: no `/api/sellers` request; correct brand display and controls. Owner-provided screenshots reviewed by ChatGPT. |
+| SELLER-04AI | PASS | eljunSeller1: no lookup request; seller ownership controls preserved. Owner-reported results without independently reviewed screenshot evidence. |
+| SELLER-04AJ | PASS | Administrator: GET `/api/sellers` returned HTTP 200; brand records and controls displayed correctly. Owner-provided screenshots reviewed by ChatGPT. |
+| SELLER-04AK | PASS | Administrator: blocking `/api/sellers` did not prevent brand display. Request blocking was disabled and the normal HTTP 200 response restored. Owner-provided screenshots reviewed by ChatGPT. |
+| SELLER-04AL | PASS | Signed-out visitor denied access; no `/api/sellers` request observed. Owner-provided screenshots reviewed by ChatGPT. |
+| SELLER-04AM | PASS | Authenticated customer denied access; no `/api/sellers` request observed. Owner-provided screenshots reviewed by ChatGPT. |
+| SELLER-04AN | PASS within access-control scope | Missing-token access-denial scenario: the screenshot reviewed by ChatGPT confirms redirection to the Login page; token deletion was owner-reported. No `/api/sellers` request was observed. Administrator role-cookie retention was not independently verified, and direct backend invalid-token rejection was not exercised. |
+
+**Verified in code during the preceding read-only review:** `load_user()` reads the role synchronously before the invocation guard. Brand responses supply seller identity information, which the frontend caches before rendering; display helpers prefer embedded names before lookup-cache fallbacks. The `/api/sellers` route retains `admin.token` middleware, which independently validates authentication, account activity and administrator role. The frontend guard changes request initiation, not server authorization.
+
+**Codex-executed checks:** During proposal preparation, `node --check FrontEnd/assets/js/brand.js` and `git diff --check` passed. Git inspection confirmed branch `fix/auth-ui-main-20261118`, HEAD `3d10d20b36326c41971c5cef47dbcc3af0f4766e`, an empty index and the remaining unrelated working changes. No browser, API or database checks were executed by Codex for this proposal.
+
+**Limits / remaining risks:** The reported absence of a request does not prove backend denial. SELLER-04AN does not establish the stale-admin-cookie request path or direct invalid-token enforcement. Client role cookies are not an authorization boundary. Existing asynchronous lookup/render timing and missing seller-name fallback behavior remain beyond the reported response shapes. These tests do not establish comprehensive authorization, concurrency, database or production acceptance. Product-image 404 and Console token logging remain separate outstanding findings.
+
+**Next action:** Owner/ChatGPT review the applied documentation additions. Obtain separate owner approval before selectively staging the guard and documentation. Preserve all historical documentation, unrelated formatting, `.worktrees/` and stashes. Commit, push, merge, deployment and database operations require separate authorization.
+
 ## BUG-BRAND-001 - local manual evidence consolidated, 2026-11-27
 
 **Status:** The bounded inactive-existing-brand Edit Product correction in `FrontEnd/assets/js/product.js` and `FrontEnd/product.html` is IMPLEMENTED locally and manually TESTED within the reported scope below. These frontend changes are uncommitted. This is not full BUG-BRAND-001 closure, independent QA or production acceptance.

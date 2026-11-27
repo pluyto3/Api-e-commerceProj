@@ -758,7 +758,9 @@ function setupBrandStatusFilters() {
 $(document).ready(function () {
   // Initialize user session
   load_user();
-  loadSellerLookup();
+  if (role === "admin") {
+    loadSellerLookup();
+  }
   setupSidebarToggle();
   setupBrandStatusFilters();
   loadBrands();
