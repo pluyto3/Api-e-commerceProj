@@ -980,18 +980,22 @@ function loadBrands($select = $("#brand_id"), callback) {
         .empty()
         .append('<option value="" disabled selected>Select a brand</option>');
       (Array.isArray(brands) ? brands : []).forEach((brand) => {
-        if ((brand.status || "pending").toLowerCase() !== "approved") return;
+        if (
+          String(brand.status || "pending").toLowerCase() !== "approved" ||
+          ![true, 1, "1"].includes(brand.is_active)
+        )
+          return;
         const id = brand.brand_id || brand.id;
         const name = brand.name || brand.brand_name;
         if (id && name)
           $select.append(`<option value="${id}">${name}</option>`);
       });
-      if (callback) callback();
+      if (callback) callback(Array.isArray(brands) ? brands : []);
     },
     error: (xhr) => {
       console.error("Error loading brands:", xhr.responseText);
       $select.html("<option disabled>Error loading brands</option>");
-      if (callback) callback();
+      if (callback) callback(null);
     },
   });
 }
@@ -1654,14 +1658,45 @@ $(document).ready(function () {
 
     // Remember why the modal was opened
     $("#editProductForm").data("edit-mode", mode);
+    $("#editProductBrandNotice").empty().addClass("d-none");
 
     loadCategories($("#edit_category_id"), () => {
-      loadBrands($("#edit_brand_id"), () => {
+      loadBrands($("#edit_brand_id"), (brands) => {
         $("#edit_category_id").val(
           product.category_id || product.category?.category_id,
         );
 
-        $("#edit_brand_id").val(product.brand_id || product.brand?.brand_id);
+        const $brandSelect = $("#edit_brand_id");
+        const assignedBrandId = product.brand_id || product.brand?.brand_id;
+        const $notice = $("#editProductBrandNotice");
+        $brandSelect.val(assignedBrandId);
+
+        if (brands === null) {
+          $brandSelect.val("");
+          $notice
+            .text(
+              `Current assigned brand: ${getProductBrandName(product)}. ` +
+              "Brand choices could not be loaded. Close and reopen this form to retry before submitting changes.",
+            )
+            .removeClass("d-none");
+        } else if (!$brandSelect.val()) {
+          const assignedBrand = brands.find(
+            (brand) =>
+              String(brand.brand_id || brand.id) === String(assignedBrandId),
+          );
+          const inactive =
+            assignedBrand &&
+            [false, 0, "0"].includes(assignedBrand.is_active);
+          $brandSelect.val("");
+          $notice
+            .text(
+              `Current assigned brand: ${getProductBrandName(product)} ` +
+              `(${inactive ? "Inactive" : "Unavailable for selection"}). ` +
+              "Select an approved active replacement brand before submitting changes. " +
+              "Closing without submitting keeps the existing brand.",
+            )
+            .removeClass("d-none");
+        }
 
         $("#edit_product_name").val(product.product_name || "");
         $("#edit_product_price").val(product.product_price || "");

@@ -1,5 +1,53 @@
 # Hanz-Go testing and evidence
 
+## BUG-BRAND-001 - local manual evidence consolidated, 2026-11-27
+
+**Status:** The bounded inactive-existing-brand Edit Product correction in `FrontEnd/assets/js/product.js` and `FrontEnd/product.html` is IMPLEMENTED locally and manually TESTED within the reported scope below. These frontend changes are uncommitted. This is not full BUG-BRAND-001 closure, independent QA or production acceptance.
+
+**Environment / revision:** Verified in Git during the preceding documentation inspection: `C:/xampp/htdocs/e-commerce`, branch `fix/auth-ui-main-20261118`, HEAD `4b4781427c630a14bc2fd2e5d13c668df1c16da4`, with local frontend modifications. HEAD alone does not identify the uncommitted application version tested. This entry consolidates owner-supplied evidence for the November 27, 2026 testing handoff. The exact running revision for each case, effective API/database configuration, database isolation and backup were not independently verified by Codex.
+
+**Evidence provenance:**
+
+- Owner-reported manual results: outcomes transcribed from the owner's supplied testing summary. Codex did not perform these browser tests.
+- Owner-provided screenshots reviewed by ChatGPT: identified for SELLER-04X, SELLER-04AA and SELLER-04AB through SELLER-04AG. Codex did not independently examine these screenshots; their described observations are reported through the owner.
+- Codex-executed static/in-memory checks: recorded separately below; these do not establish real browser, API or database behavior.
+- Unverified behavior: database state was not independently inspected by Codex, and these results do not establish transaction isolation, concurrency safety or comprehensive integration coverage. Persistence is inferred from reported browser/API observations rather than direct database inspection.
+
+| Test ID | Reported result | Observation / evidence limit |
+|---|---|---|
+| SELLER-04I/J/K/L/M/N/O/P | PASS for each, owner-reported | Completed seller Brand lifecycle tests. Individual steps, assertions and screenshots were not supplied to Codex; no additional case details are inferred. |
+| SELLER-04Q | BLOCKED | The unused test brand was not identified. Not a pass or failure of deletion behavior. |
+| SELLER-04R | PASS | The second seller could not manage Penshoppe. This records the reported tested flow, not comprehensive authorization coverage. |
+| SELLER-04S | PASS | The second seller could select Penshoppe in Create Product. Successful product creation is not established by selection alone. |
+| SELLER-04T | PASS | Men's Polo-Shirt was visible in the customer catalog. |
+| SELLER-04U | FAIL | An inactive brand was selectable in Create Product; the backend rejected product creation. No exact HTTP status supplied. |
+| SELLER-04U-R1 | PASS | The inactive brand was absent after refresh. This does not erase the original SELLER-04U failure or independently establish its cause. |
+| SELLER-04U-R2 | Not executed | No result assigned. |
+| SELLER-04U-R3/R4 | PASS | Corrected local dropdown filtering passed Create and Edit Product checks. These retests do not erase the original failure. |
+| SELLER-04V | PASS | The seller's inactive Test Brand remained manageable. |
+| SELLER-04W | PASS | The public Brand API included Penshoppe and excluded inactive Test Brand. No exact HTTP status supplied for this case. |
+| SELLER-04X | PASS | Owner-provided screenshots reviewed by ChatGPT showed GET `/api/brands` returning HTTP 200, with Test Brand inactive and Penshoppe active. Codex did not inspect the screenshots or execute the request. |
+| SELLER-04Y | BLOCKED | Initially inconsistent deletion-eligibility observations prevented a conclusion. Preserve this blocked result separately from its retest. |
+| SELLER-04Y-R1 | PASS | A fresh API response showed `deletion_eligible=false` for Test Brand and the field absent for Penshoppe. Field absence alone does not establish that Penshoppe is deletable. |
+| SELLER-04Z | PASS | Existing SELLER DELETE TEST remained associated with Test Brand, approved, with stock 7. |
+| SELLER-04AA | PASS | An owner-provided screenshot reviewed by ChatGPT showed the public product API returning `{"data":[]}`. HTTP 200 was not independently verified from that screenshot. The empty response establishes only the reported request's visible response, not universal public invisibility. |
+| SELLER-04AB | FAIL | Existing approved product SELLER DELETE TEST (product ID 4), assigned to deactivated Test Brand (brand ID 3), displayed a blank Edit Product Brand selection without explanation. |
+| SELLER-04AC | PASS | Closing without submitting preserved the original brand association, approval and stock 7. |
+| SELLER-04AD | PASS | The inactive-brand warning displayed with active replacement choices and no automatic replacement selection. |
+| SELLER-04AE | PASS | Native required-field validation returned false; closing preserved the product. This establishes browser validation, not a new backend rejection test. |
+| SELLER-04AF | PASS | Penshoppe remained selected for an active-brand product, without an inactive-brand warning. |
+| SELLER-04AG | PASS | Create Product displayed active brands, excluded Test Brand, and closing the form created no product, according to the owner's browser observations. |
+
+**Verified in code during the preceding implementation/documentation inspection:** The local loader retains the approved-and-active filter. Edit Product displays the assigned brand name separately from assignable choices, identifies confirmed inactivity or unavailable selection, leaves replacement choice empty, and explains brand-list loading failures. The warning uses text insertion and resets when opening the form. Active assigned brands remain selected. This correction changes no backend validation or approval workflow.
+
+**Codex-executed checks from the preceding implementation task:** `node --check FrontEnd/assets/js/product.js` and `git diff --check` passed. A PowerShell here-string piped to Node exercised extracted local loader/display code with in-memory jQuery/AJAX substitutes: seven scenarios passed, covering false/0/"0" inactivity representations, active assignment, unavailable assignment, empty list and loading failure. Notice-reset source and HTML required/accessibility assertions passed. These were synthetic checks, not browser rendering, native form validation or API/database integration tests. Same-session second-pass diff review completed; it was not independent QA. The preceding documentation inspection ran read-only Git/source inspection and `git diff --check`; no browser or integration tests were rerun. No additional execution evidence is claimed for the proposal revision.
+
+**Prior evidence and blocked work retained:** The November 24 read-only audit and November 25 implementation/static-check sections below remain historical records with their original evidence limits. Earlier statements that Codex had not performed browser or integration tests remain accurate for those tasks. The owner-supplied manual and screenshot-review evidence above adds scoped observations without converting blocked or unexecuted cases into passes. SELLER-04Q and SELLER-04Y remain BLOCKED in their original attempts; SELLER-04Y-R1 is a separate reported PASS. SELLER-04U-R2 was not executed. Real database, concurrency and deletion/history checks remain unverified except where prior records explicitly state otherwise.
+
+**Outstanding findings / risks:** The separate `/api/sellers` authorization-warning issue, product-image 404 and Console token logging concerns remain owner-reported outstanding findings; no fixes or closure are included. A brand omitted from the scoped API response can only be labelled unavailable, not positively inactive. Browser rendering across devices, asynchronous modal-loading races, replacement-save integration, concurrent deactivation, stock conflicts, transaction/deadlock behavior, historical-reference protection and image cleanup remain unverified beyond explicitly recorded evidence. Existing frontend/backend original-stock request compatibility risks remain.
+
+**Next action:** Owner/ChatGPT review the applied documentation additions. Preserve historical content, local source changes and stashes. Any continuation of blocked tests or additional runtime tests requires approved scope and a confirmed suitable synthetic local target. No application fixes, database operations, commits, pushes, merges or deployment are authorized by this documentation update.
+
 ## BUG-BRAND-001 pre-commit corrections - 2026-11-25
 
 **Scope / verified in code:** The Create Brand role handler now toggles both the initially hidden parent and button for authenticated sessions with seller/admin roles; the existing API independently requires an active seller/admin. Product editing sends the quantity displayed when the edit form was populated as `edit_original_stock_quantity`. The save transaction locks the target Brand, then the current Product, rechecks ownership/original Brand and compares current stock with that snapshot. A mismatch returns HTTP 409 without saving or moving the replacement image; an unchanged snapshot permits an intentional stock edit applied to the locked row, even when the earlier model did not mark stock dirty. The form retains its values on error. Seller edits explicitly restore pending approval on the locked row; product stock/status rules remain in place. Replacement-image movement now occurs after the stock check while the transaction holds locks; filesystem changes still cannot roll back with the database.
