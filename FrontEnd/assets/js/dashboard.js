@@ -854,18 +854,6 @@ function buildNotificationItems() {
       });
     }
 
-    if (pendingCategories > 0) {
-      items.push({
-        tone: "info",
-        icon: "fas fa-tags",
-        title: "Pending category approvals",
-        count: pendingCategories,
-        message: `${pluralize(pendingCategories, "category")} are waiting for approval.`,
-        href: "category.html?status=pending",
-        ctaLabel: "View",
-      });
-    }
-
     if (pendingBrands > 0) {
       items.push({
         tone: "info",

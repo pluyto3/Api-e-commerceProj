@@ -1,5 +1,17 @@
 # Hanz-Go AI workflow handoff
 
+## UI-CATEGORY-001 - seller sidebar consistency, 2026-11-30
+
+**Owner / scope:** The human owner approved the bounded frontend correction and retains acceptance authority. Codex implemented it locally for ChatGPT and owner review; no commit, push, merge or deployment is authorized. Before editing, Git showed a clean working tree on `fix/auth-ui-main-20261118` at `47915e6c746a756921c7106dd6da0f00b14ffce2`; two existing stashes were left untouched. No conflicting task ID or requirement was found in repository Markdown.
+
+**Changed paths / verified in code:** `FrontEnd/dashboard.html` connects the initially hidden Category entry to the existing shared sidebar role script and removes only the seller Manage Category shortcut. `FrontEnd/assets/js/role-guard.js` restricts Category page navigation to admin, using existing denial behavior for sellers. `FrontEnd/assets/js/dashboard.js` and `FrontEnd/assets/js/navbar-role.js` remove only the seller pending Category notification blocks; admin blocks remain. `docs/TESTING.md` records checks, limitations and the owner browser plan; this handoff records status and risks. Product category selection and backend/API code are unchanged. The frontend guard is not a backend authorization boundary.
+
+**Owner-reported manual browser results - 2026-11-30:** UI-CATEGORY-001-01 PASS: administrator Category sidebar visible, Category Management accessible and displayed normally, and Create Category visible. UI-CATEGORY-001-02 PASS: seller Category sidebar hidden, Manage Category absent, direct Category access redirected, and other shortcuts visible. UI-CATEGORY-001-03 PASS: seller navigated to Brand, Products, Orders and Profile; no data changes performed. UI-CATEGORY-001-04 PASS: seller Create Product dropdown displayed with approved categories selectable, and Edit Product showed the assigned category; no product changes saved. Codex did not independently execute these tests or verify the runtime revision or environment.
+
+**Checks / status:** Node REPL syntax and synthetic guard/sidebar checks passed, along with Dashboard markup assertions and the unchanged-product/backend diff check. The notification follow-up parsed both full scripts and compared their actual extracted builders against HEAD with synthetic populated and empty fixtures: seller Category was absent, other seller output matched, and admin output including Category matched. See `docs/TESTING.md` for failed initial attempts and exact limits. `git diff --check` passed. Codex performed no browser, API, database or migration operation for this documentation update. Same-session second-pass review is not independent QA; human acceptance remains pending.
+
+**Risks / next action:** Owner and ChatGPT review the completed diff and reported results. Live notification behavior, backend authorization and Category Request functionality were not tested; the separate UI-CATEGORY-001-05 notification case remains NOT TESTED. No seller Category Request flow was added. Preserve existing stashes; do not commit, push, merge or deploy without owner authorization.
+
 ## Brand deletion UI follow-ups - documentation update, 2026-11-30
 
 **Owner / scope:** The human owner supplied the manual Home PC results and approved a documentation-only update. Changed paths: `docs/TESTING.md` and `docs/HANDOFF.md`. Owner and ChatGPT review is the next action; commit, push, merge and deployment are not authorized by this task.

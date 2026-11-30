@@ -1,5 +1,24 @@
 # Hanz-Go testing and evidence
 
+## UI-CATEGORY-001 - seller sidebar consistency, 2026-11-30
+
+**Scope / verified in code:** The Dashboard Category item uses `#category`, initially hidden, so the existing shared sidebar script can show it for admins and hide it for sellers. The seller Manage Category shortcut is removed; the other shortcuts are unchanged. The existing role guard now permits only admins on `category.html`; its existing access-denied redirect handles signed-in sellers. The seller-only pending Category notification blocks were removed from `dashboard.js` and `navbar-role.js`; the admin blocks remain. Product category selection and backend Category routes were not changed. This client-side guard is not backend authorization.
+
+**Checks actually executed:** In the Node REPL, `vm.Script` parsed `FrontEnd/assets/js/role-guard.js` and `FrontEnd/assets/js/sidebar-role.js`; in-memory execution with synthetic cookies and mocked location/session storage passed seven guard cases: admin, seller, customer and missing credentials on Category, plus seller access to Dashboard, Brand and Product. A mocked jQuery sidebar check passed admin, seller and missing-token visibility cases; seller selectors for Dashboard, Profile/account, Address, Brand, Product and Orders remained enabled. Dashboard markup assertions found exactly one initially hidden `#category` link and no Manage Category text. `git diff --exit-code -- FrontEnd/product.html FrontEnd/assets/js/product.js BackEnd` passed, showing those paths unchanged. These mocks do not establish rendered or navigable browser behavior. Initial `node --check` and `node -` attempts in PowerShell did not run because `node` was not on PATH; an initial Node REPL harness stopped at a sandbox-denied `git` subprocess before its assertions, and the revised in-memory harness passed. `git diff --check` passed.
+
+**Notification follow-up checks:** Node REPL `vm.Script` parsed the complete modified `dashboard.js` and `navbar-role.js`. Extracted actual notification builders and helpers were executed in memory with populated and empty synthetic fixtures and compared against the same functions read from HEAD using `git show`: PASS. With pending categories, seller output omitted Category and all other seller items exactly matched HEAD, including product, brand and order notifications; admin output exactly matched HEAD, including the Category notification and link. The first combined harness was rejected before execution because it exceeded the 64,000-byte tool limit; the reduced harness passed. These are builder checks, not browser or live notification tests. The dashboard and navbar summary notification renderers are currently no-ops; the actual app notification bell is owned separately by `notification-bell.js`.
+
+**Owner-reported manual browser results - 2026-11-30:** The human owner reported the following four PASS results. Codex did not independently execute the browser tests or verify the runtime revision or environment.
+
+| Case | Owner-reported result | Observation |
+|---|---|---|
+| UI-CATEGORY-001-01 | PASS | Administrator Category sidebar was visible; Category Management was accessible and displayed normally, with Create Category visible. |
+| UI-CATEGORY-001-02 | PASS | Seller Category sidebar was hidden, Manage Category was absent, direct Category access redirected, and other seller shortcuts remained visible. |
+| UI-CATEGORY-001-03 | PASS | Seller navigated to Brand, Products, Orders and Profile. No data changes were performed. |
+| UI-CATEGORY-001-04 | PASS | Seller Create Product Category dropdown displayed and approved categories were selectable; Edit Product showed the existing assigned category. No product changes were saved. |
+
+**Limits / risk:** Codex did not perform browser, API or database tests for these owner-reported results. UI-CATEGORY-001-05, the planned notification behavior check, remains NOT TESTED. Live notification behavior, backend authorization and Category Request functionality were not tested by these cases or the synthetic builder checks. No Category Requests were implemented. Owner/ChatGPT review and human acceptance are pending.
+
 ## Brand deletion UI follow-ups - documentation update, 2026-11-30
 
 **Provenance / environment - owner-reported:** The human owner manually reported these results on the Home PC using a local API. Codex did not execute the UI or API tests or review screenshots. The running revision, effective API/database configuration and database state were not independently verified.
