@@ -55,6 +55,7 @@
 
     <script src="assets/js/notification-bell.js"></script>
     <script src="assets/js/product.js"></script>
+    <script src="assets/js/category-requests.js"></script>
     <script src="assets/js/role-guard.js"></script>
     <script src="assets/js/sidebar-role.js"></script>
     <script src="assets/js/navbar-count.js"></script>
@@ -350,7 +351,7 @@
 
           <!-- Product Management Card Layout -->
           <div class="product-management-panel">
-            <div class="product-summary-grid mb-4">
+            <div id="productSummarySection" class="product-summary-grid mb-4">
               <div class="product-summary-card" data-product-filter="all">
                 <span class="product-summary-label">All Products</span>
                 <strong id="totalProductsCount">0</strong>
@@ -381,7 +382,13 @@
 
             <div
               id="addProductSection"
-              class="d-flex justify-content-end mb-3 d-none">
+              class="d-flex flex-wrap justify-content-end mb-3 d-none">
+              <button
+                type="button"
+                id="openMyCategoryRequests"
+                class="btn btn-outline-primary mr-2 d-none category-request-seller">
+                My Category Requests
+              </button>
               <button
                 type="button"
                 class="btn btn-primary add_product"
@@ -391,7 +398,45 @@
               </button>
             </div>
 
-            <div class="card product-card-panel">
+            <section id="categoryRequestsPanel" class="card mb-3 d-none" aria-labelledby="categoryRequestsTitle" tabindex="-1">
+              <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+                <h2 id="categoryRequestsTitle" class="h4 mb-0">Category Requests</h2>
+                <button type="button" id="categoryRequestBack" class="btn btn-outline-secondary btn-sm">Back to Products</button>
+              </div>
+              <div class="card-body">
+                <p class="text-muted">Request a category for administrator review. Your request does not change a product or add a category to the list. Duplicate requests are allowed.</p>
+                <form id="categoryRequestForm" novalidate>
+                  <div class="form-group">
+                    <label for="categoryRequestName">Category name</label>
+                    <input id="categoryRequestName" name="name" type="text" class="form-control" required aria-describedby="categoryRequestNameError categoryRequestNameHelp" />
+                    <small id="categoryRequestNameHelp" class="form-text text-muted">Required; up to 120 characters.</small>
+                    <div id="categoryRequestNameError" class="text-danger" aria-live="polite"></div>
+                  </div>
+                  <div class="form-group">
+                    <label for="categoryRequestDescription">Description (optional)</label>
+                    <textarea id="categoryRequestDescription" name="description" class="form-control" rows="3" aria-describedby="categoryRequestDescriptionError categoryRequestDescriptionHelp"></textarea>
+                    <small id="categoryRequestDescriptionHelp" class="form-text text-muted">Up to 1,000 characters.</small>
+                    <div id="categoryRequestDescriptionError" class="text-danger" aria-live="polite"></div>
+                  </div>
+                  <button type="submit" id="categoryRequestSubmit" class="btn btn-primary">Submit Request</button>
+                  <div id="categoryRequestMessage" class="mt-2" role="status" aria-live="polite"></div>
+                </form>
+                <hr />
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                  <h3 class="h5 mb-2">My Category Requests</h3>
+                  <button type="button" id="categoryRequestRefresh" class="btn btn-outline-secondary btn-sm mb-2">Refresh History</button>
+                </div>
+                <div id="categoryRequestHistoryStatus" role="status" aria-live="polite"></div>
+                <div id="categoryRequestHistory"></div>
+                <nav id="categoryRequestPagination" class="d-none mt-3" aria-label="Category request history pages">
+                  <button type="button" id="categoryRequestPrevious" class="btn btn-outline-secondary btn-sm">Previous</button>
+                  <span id="categoryRequestPage" class="mx-2"></span>
+                  <button type="button" id="categoryRequestNext" class="btn btn-outline-secondary btn-sm">Next</button>
+                </nav>
+              </div>
+            </section>
+
+            <div id="productListSection" class="card product-card-panel">
               <div
                 class="card-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center">
                 <div>
@@ -507,6 +552,7 @@
                       <select name="category_id" id="category_id" class="custom-select" required>
                         <!-- Options will be populated dynamically -->
                       </select>
+                      <button type="button" id="requestCategoryFromCreate" class="btn btn-link btn-sm px-0 d-none category-request-seller">Request a Category</button>
                     </div>
                     <div class="form-group col-md-6">
                       <label for="brand_id" class="font-weight-bold">Brand</label>
@@ -613,6 +659,7 @@
                         id="edit_category_id"
                         class="custom-select"
                         required></select>
+                      <button type="button" id="requestCategoryFromEdit" class="btn btn-link btn-sm px-0 d-none category-request-seller">Request a Category</button>
                     </div>
                     <div class="form-group col-md-6">
                       <label for="edit_brand_id" class="font-weight-bold"

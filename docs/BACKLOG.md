@@ -4,7 +4,8 @@ Tasks are **not approved automatically** because an AI listed them. Only the hum
 
 | ID | Status | Purpose | Owner / next action |
 |---|---|---|---|
-| CAT-REQ-001 Phase 1 | **APPROVED local implementation/review; implemented uncommitted** | Seller request submission and own history backend foundation | ChatGPT and owner review; database-backed tests and migration execution not authorized or run; see `docs/CATEGORY_REQUESTS.md` and `docs/HANDOFF.md` |
+| CAT-REQ-001 Phase 1 | **Committed at `51096ee`; database-backed behavior not tested** | Seller request submission and own history backend foundation | Migration execution and database-backed tests not authorized or run; see `docs/CATEGORY_REQUESTS.md` and `docs/HANDOFF.md` |
+| CAT-REQ-001 Phase 2 | **APPROVED local implementation/review; implemented uncommitted** | Seller request interface within Product Management | ChatGPT and owner review; browser and real API/database tests not performed; see `docs/TESTING.md` and `docs/HANDOFF.md` |
 | SYS-001 | **APPROVED local implementation/review; implemented uncommitted** | Address ownership correction and isolated regression coverage, preserving API behavior | ChatGPT and owner review; isolated runtime execution pending; no commit/push yet |
 | SYS-002 | PROPOSED | Plan upgrade from unsupported Laravel 10 to a supported version and review third-party package compatibility | ChatGPT architecture review + Codex compatibility assessment |
 | SYS-003 | PROPOSED | Establish nonproduction Hostinger environment, test DB/file migration, email and FCM integration, rollback and cutover readiness | Confirm Hostinger plan; human approval before infrastructure work |

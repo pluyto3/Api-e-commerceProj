@@ -1,6 +1,6 @@
 # CAT-REQ-001 Phase 1: seller category requests
 
-**Status:** Approved for bounded local implementation and review. The code is uncommitted and database-backed behavior is not tested. No migration execution, deployment or merge is authorized by this specification.
+**Status:** Phase 1 backend foundation is committed at `51096ee`; database-backed behavior is not tested. Phase 2 seller UI is approved for bounded local implementation and review and is currently uncommitted. No migration execution, deployment or merge is authorized by this specification.
 
 ## Phase 1 contract
 
@@ -12,7 +12,13 @@ Submission is limited to five attempts per minute per client IP using a dedicate
 
 `GET /api/category-requests/mine?page=1` returns Laravel pagination with `data` containing the same request fields, `current_page`, `per_page` (15), `last_page`, `total` and pagination links. Results are limited to the authenticated seller and ordered by `created_at` descending, then request ID descending. A client-supplied seller ID cannot select another owner. No user profile or token fields are returned.
 
-Missing or invalid tokens return `401`; inactive users or roles other than seller return `403`; invalid input returns `422`. No approval, rejection, category creation, product change, UI or notification is implemented in this phase. Existing Category and Product endpoints remain separate.
+Missing or invalid tokens return `401`; inactive users or roles other than seller return `403`; invalid input returns `422`. Phase 1 implemented no approval, rejection, category creation, product change, UI or notification. Existing Category and Product endpoints remain separate.
+
+## Phase 2 seller interface
+
+The local Product Management UI adds seller-only entry points beside both Product category selectors and near Create Product. One separate panel submits `name` and `description` and lists the signed-in seller's paginated history. It displays status, submitted date and last updated date, not a reviewer, review date or rejection reason. Request names and IDs never populate the Product category selector. It preserves the Product forms while the panel is open and shows appropriate loading, validation, authentication, rate-limit and unavailable states. A failed or timed-out submission may have been saved; the UI does not automatically retry and offers history refresh. Duplicate requests are permitted by the current API.
+
+**Evidence limits:** The interface has only offline mocked coverage; browser, accessibility, real API and database-backed behavior are not verified. The Phase 1 migration has not been executed under this task. See `docs/TESTING.md` for actual checks and `docs/HANDOFF.md` for review status.
 
 ## Provisional decisions and release gates
 

@@ -2018,6 +2018,10 @@ body.modal-open .navbar.sticky-top {
   margin: 0 auto 40px;
 }
 
+#addProductSection.d-none {
+  display: none !important;
+}
+
 .product-summary-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
