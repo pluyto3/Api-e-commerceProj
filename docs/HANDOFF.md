@@ -1,5 +1,15 @@
 # Hanz-Go AI workflow handoff
 
+## CAT-REQ-001 Phase 1 - backend foundation, 2026-11-30
+
+**Owner / scope:** Human owner approved bounded local backend implementation and review. Codex implemented it on `fix/auth-ui-main-20261118`, baseline `d3a6ce5117420dc95798b3561dedde2f1e53338a`; changes are uncommitted. Initial working tree was clean and both existing stashes were preserved. No commit, push, merge, deployment, database access or migration execution was authorized.
+
+**Changed paths / verified in code:** Added `BackEnd/database/migrations/2026_11_30_000001_create_category_requests_table.php`, `BackEnd/app/Models/CategoryRequest.php`, `BackEnd/app/Http/Controllers/CategoryRequestController.php`, guarded `BackEnd/tests/Feature/CategoryRequestTest.php`, and non-database `BackEnd/tests/Unit/CategoryRequestModelTest.php`. `BackEnd/routes/api.php` adds seller submit/own-history routes; `BackEnd/app/Providers/RouteServiceProvider.php` adds a dedicated submission limiter. `docs/CATEGORY_REQUESTS.md` records the additive API and decisions; `docs/BACKLOG.md`, `docs/TESTING.md` and this handoff record status and evidence. Existing Category/Product behavior and frontend were not intentionally changed.
+
+**Decisions and risks:** Requests allow repeated names, including the same seller; nullable seller reference uses `nullOnDelete()` to retain request history. Both decisions require owner review; retention specifically requires final review before migration execution. The 5/minute limit is per IP and may affect users behind a shared proxy. Database/cache/proxy configuration and schema compatibility are not verified. There is no approval, rejection, category creation, UI or notification in this phase. A future approval workflow needs coordinated database-enforced catalog uniqueness, race and image handling, and an approved duplicate policy.
+
+**Checks / next action:** PHP syntax and two non-database PHPUnit runs passed, with one PHPUnit deprecation in each run; guarded feature tests were listed but not executed. No database, API or browser tests ran. See `docs/TESTING.md` for commands, the initial corrected test error, evidence limits and the independently verified disposable-database gate. ChatGPT and owner should review the complete uncommitted changes, decisions and tests; separate authorization is needed for database operations, merge or deployment. Same-session second-pass review is not independent QA; human acceptance remains required.
+
 ## UI-CATEGORY-001 - seller sidebar consistency, 2026-11-30
 
 **Owner / scope:** The human owner approved the bounded frontend correction and retains acceptance authority. Codex implemented it locally for ChatGPT and owner review; no commit, push, merge or deployment is authorized. Before editing, Git showed a clean working tree on `fix/auth-ui-main-20261118` at `47915e6c746a756921c7106dd6da0f00b14ffce2`; two existing stashes were left untouched. No conflicting task ID or requirement was found in repository Markdown.

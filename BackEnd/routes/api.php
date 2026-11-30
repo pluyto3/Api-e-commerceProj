@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CategoryRequestController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandsController;
 use App\Http\Controllers\LocationController;
@@ -87,6 +88,11 @@ Route::group(['prefix' => 'products'], function($router) {
         Route::put('/{id}/availability', 'updateAvailability'); // Deactivate a specific product
     });
 });
+
+// Seller Category Request Routes
+Route::post('/category-requests', [CategoryRequestController::class, 'store'])
+    ->middleware('throttle:category-request-submissions');
+Route::get('/category-requests/mine', [CategoryRequestController::class, 'mine']);
 
 // Category Routes
 Route::group(['prefix' => 'category'], function($router) {
