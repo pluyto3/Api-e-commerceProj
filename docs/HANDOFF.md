@@ -1,5 +1,15 @@
 # Hanz-Go AI workflow handoff
 
+## Brand deletion UI follow-ups - documentation update, 2026-11-30
+
+**Owner / scope:** The human owner supplied the manual Home PC results and approved a documentation-only update. Changed paths: `docs/TESTING.md` and `docs/HANDOFF.md`. Owner and ChatGPT review is the next action; commit, push, merge and deployment are not authorized by this task.
+
+**Verified in Git before editing:** Repository `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, HEAD `17c65b4ef186b867999f35b03b14813dc1bc5bc9`; working tree clean.
+
+**Owner-reported manual results:** SELLER-04Q-R1 PASS: an unused seller-owned test brand was found, Delete Permanently was visible and the local API was confirmed; no deletion was performed. SELLER-04Q-R2 PASS: the confirmation warning appeared, the owner clicked Cancel, no DELETE request was observed and the brand remained after refresh; the owner corrected an earlier contradictory observation. SELLER-04Q-R3 PASS: the unused brand appeared in GET `/api/brands` with `deletion_eligible=true` and Delete Permanently visible; no deletion was performed. SELLER-04Q-R4 PASS: a referenced Test Brand appeared with `deletion_eligible=false` and Delete Permanently hidden; no deletion was performed. The original SELLER-04Q remains BLOCKED; these are separate follow-up cases.
+
+**Evidence / risks:** Codex did not execute the manual tests or review screenshots, and did not independently verify the running revision, API/database configuration or database state. Actual permanent deletion and concurrency behavior remain NOT TESTED. Owner-reported refresh behavior is not an independent database inspection. These results do not constitute production acceptance. For this documentation task, Codex performed read-only Git and source inspection and `git diff --check`; no application tests or database operations were performed.
+
 ## Separate admin-only seller lookup guard - documentation update, 2026-11-27
 
 **Owner / scope:** Owner supplied completed browser regression results and approved these documentation additions with corrected screenshot provenance. The proposed code change is separate from committed BUG-BRAND-001 correction `3d10d20b36326c41971c5cef47dbcc3af0f4766e`. Only `docs/TESTING.md` and `docs/HANDOFF.md` are changed by this task; staging and commit remain unauthorized.

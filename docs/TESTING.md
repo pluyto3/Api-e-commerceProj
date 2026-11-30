@@ -1,5 +1,18 @@
 # Hanz-Go testing and evidence
 
+## Brand deletion UI follow-ups - documentation update, 2026-11-30
+
+**Provenance / environment - owner-reported:** The human owner manually reported these results on the Home PC using a local API. Codex did not execute the UI or API tests or review screenshots. The running revision, effective API/database configuration and database state were not independently verified.
+
+| Test ID | Owner-reported result | Observation / limit |
+|---|---|---|
+| SELLER-04Q-R1 | PASS | An unused seller-owned test brand was found, its Delete Permanently button was visible, and the local API was confirmed. No deletion was performed. |
+| SELLER-04Q-R2 | PASS | The deletion confirmation warning appeared and the owner clicked Cancel. No DELETE request was observed, and the brand remained after refresh. The owner corrected an earlier contradictory observation. |
+| SELLER-04Q-R3 | PASS | The unused brand appeared in GET `/api/brands` with `deletion_eligible=true`, and Delete Permanently was visible. No deletion was performed. |
+| SELLER-04Q-R4 | PASS | A referenced Test Brand appeared with `deletion_eligible=false`, and Delete Permanently was hidden. No deletion was performed. |
+
+**Limits:** The original SELLER-04Q attempt remains BLOCKED in the historical ledger below; R1-R4 are separate follow-up cases. Actual permanent deletion and concurrency behavior remain NOT TESTED. The reported refresh observation is not an independent database inspection. These results do not establish production behavior or acceptance.
+
 ## Admin-only seller lookup guard - manual regression evidence, 2026-11-27
 
 **Scope / status:** Separate frontend correction from BUG-BRAND-001 commit `3d10d20b36326c41971c5cef47dbcc3af0f4766e`. The functional invocation guard exists locally, uncommitted, in `FrontEnd/assets/js/brand.js`. After `load_user()`, only the admin role invokes `loadSellerLookup()`. Unrelated Brand formatting and remaining `product.js` formatting are excluded from the proposed commit.
