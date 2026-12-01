@@ -405,16 +405,16 @@
               </div>
               <div class="card-body">
                 <p class="text-muted">Request a category for administrator review. Your request does not change a product or add a category to the list. Duplicate requests are allowed.</p>
-                <form id="categoryRequestForm" novalidate>
+                <form id="categoryRequestForm">
                   <div class="form-group">
                     <label for="categoryRequestName">Category name</label>
-                    <input id="categoryRequestName" name="name" type="text" class="form-control" required aria-describedby="categoryRequestNameError categoryRequestNameHelp" />
+                    <input id="categoryRequestName" maxlength="120" name="name" type="text" class="form-control" required aria-describedby="categoryRequestNameError categoryRequestNameHelp" />
                     <small id="categoryRequestNameHelp" class="form-text text-muted">Required; up to 120 characters.</small>
                     <div id="categoryRequestNameError" class="text-danger" aria-live="polite"></div>
                   </div>
                   <div class="form-group">
                     <label for="categoryRequestDescription">Description (optional)</label>
-                    <textarea id="categoryRequestDescription" name="description" class="form-control" rows="3" aria-describedby="categoryRequestDescriptionError categoryRequestDescriptionHelp"></textarea>
+                    <textarea id="categoryRequestDescription" maxlength="1000" name="description" class="form-control" rows="3" aria-describedby="categoryRequestDescriptionError categoryRequestDescriptionHelp"></textarea>
                     <small id="categoryRequestDescriptionHelp" class="form-text text-muted">Up to 1,000 characters.</small>
                     <div id="categoryRequestDescriptionError" class="text-danger" aria-live="polite"></div>
                   </div>

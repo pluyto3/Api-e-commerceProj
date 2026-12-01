@@ -1,5 +1,20 @@
 # Hanz-Go AI workflow handoff
 
+## CAT-REQ-001 native validation correction - local review, 2026-12-01
+
+**Owner / baseline:** Owner-approved bounded local correction on `fix/auth-ui-main-20261118`, HEAD `f13ffcb4a01850ebc50da995a5dc72b7dcc555b9`. Pre-existing Office HTML formatting changes of unknown origin were initially retained as the temporary baseline. Final cleanup preserved the Office-formatted file in a byte-verified temporary backup: `C:/Users/REG_AD~1/AppData/Local/Temp/hanzgo-office-product-preserved-1796098864515.html`. The tracked HTML diff against `f13ffcb` now contains only removal of `novalidate` and the two maxlength additions, retaining one `required`; unrelated formatting is excluded. No Product form or Product JavaScript behavior was changed.
+
+**Verified in code:** Category Request form no longer has `novalidate`; name has exactly one `required` and `maxlength="120"`; description has `maxlength="1000"`. Ordinary empty names use native required validation without a redundant inline message. Nonempty whitespace-only names use `setCustomValidity()` and `reportValidity()` and return before POST. Custom validity clears on input/change, form reset and observed seller-session change. Existing normalization, defensive length checks, HTTP 422 handling, submission lock, session protection and API payload/history contracts remain intact.
+
+**Executed locally, Windows PowerShell / Node, synthetic offline DOM/AJAX only:** `node FrontEnd/tests/category-requests.test.cjs` PASS (offline category request script and markup scenarios); `node --check FrontEnd/assets/js/category-requests.js` PASS; `node --check FrontEnd/tests/category-requests.test.cjs` PASS; `git diff --check` PASS. Added assertions cover native-validation markup, whitespace/empty rejection without POST, corrected-name normalization and custom-error clearing on edit/reset/session change. Existing mocked submission/history/error/session assertions pass. Same-session second-pass source/diff review found only the approved validation differences in the final tracked HTML diff; this is not independent QA.
+
+**Browser evidence / owner-reported:** CAT-REQ-001-BROWSER-01: PASS - owner-reported. CAT-REQ-001-BROWSER-02: PASS - owner-reported. CAT-REQ-001-BROWSER-03: PASS - owner-reported, December 1, 2026. BROWSER-03 confirmed native empty-name validation, whitespace-only rejection, and recovery with a valid name. Chrome DevTools blocked the Category Request API request. Codex did not repeat these browser tests or independently verify the manual evidence. The earlier Codex automation attempt was BLOCKED and is distinct from these manual passes.
+
+**Limitations / acceptance:** Actual backend integration: NOT TESTED. Browser validation evidence does not establish successful backend submission or database persistence. Final cleanup reran the offline Category Request suite, both JavaScript syntax checks and `git diff --check`: PASS. The first documentation cleanup script stopped on a CRLF paragraph-boundary assertion before writing documentation; the corrected script completed. No database, migration or production access occurred. Owner and ChatGPT acceptance remain required; no commit, push, merge or deployment performed. Three stashes and untracked `.worktrees/` preserved.
+
+**Changed paths:** `FrontEnd/product.html`, `FrontEnd/assets/js/category-requests.js`, `FrontEnd/tests/category-requests.test.cjs`, `docs/TESTING.md`, `docs/HANDOFF.md`. Next action: owner/ChatGPT pre-commit review and acceptance; actual backend integration remains NOT TESTED.
+
+
 ## CAT-REQ-001 Phase 2 - seller interface, 2026-11-30
 
 **Owner / scope:** The owner approved bounded local implementation and review. Initial Git state: branch `fix/auth-ui-main-20261118`, HEAD `51096eeae811b7af4896fa7697b78630da1fce0f`, clean working tree, two existing stashes. Phase 2 changes are uncommitted; no commit, push, merge or deployment is authorized.

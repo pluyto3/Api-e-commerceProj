@@ -44,6 +44,8 @@ function harness(role = 'seller') {
     getAttribute(name) { return this.attributes[name] ?? null; }
     appendChild(child) { this.children.push(child); }
     replaceChildren(...children) { this.children = children; }
+    setCustomValidity(message) { this.validationMessage = message; }
+    reportValidity() { this.validityReports = (this.validityReports || 0) + 1; return !this.validationMessage && Boolean(this.value); }
     focus() { focused = this.id; }
   }
   const nodes = Object.fromEntries(ids.map((id) => [id, new Node(id)]));
@@ -51,7 +53,7 @@ function harness(role = 'seller') {
   controls.forEach((node) => node.classList.add('d-none'));
   nodes.categoryRequestsPanel.classList.add('d-none');
   nodes.categoryRequestPagination.classList.add('d-none');
-  nodes.categoryRequestForm.reset = () => { nodes.categoryRequestName.value = ''; nodes.categoryRequestDescription.value = ''; };
+  nodes.categoryRequestForm.reset = () => { nodes.categoryRequestForm.dispatch('reset'); nodes.categoryRequestName.value = ''; nodes.categoryRequestDescription.value = ''; };
   const document = {
     getElementById: (id) => nodes[id], createElement: (tag) => new Node(tag),
     querySelectorAll: () => controls,
@@ -154,7 +156,7 @@ for (const [button, modal] of [['requestCategoryFromCreate', 'productModal'], ['
 }
 {
   const h = harness(); open(h); h.respond(h.requests[0], 200, page());
-  submit(h, '   '); assert.equal(h.requests.length, 1); assert.equal(h.nodes.categoryRequestName.getAttribute('aria-invalid'), 'true');
+  submit(h, '   '); assert.equal(h.requests.length, 1); assert.match(h.nodes.categoryRequestName.validationMessage, /whitespace/); assert.equal(h.nodes.categoryRequestName.validityReports, 1);
   submit(h, 'x'.repeat(121)); assert.equal(h.requests.length, 1);
   submit(h, 'valid', 'x'.repeat(1001)); assert.equal(h.requests.length, 1);
 }
@@ -220,6 +222,35 @@ for (const status of [401, 403, 429, 0, 500]) {
   open(h); assert.equal(h.requests[2].headers.Authorization, 'Bearer another-synthetic-token');
   click(h, 'categoryRequestBack'); assert.equal(h.focused(), 'openMyCategoryRequests');
 }
+
+{
+  const h = harness();
+  submit(h, '');
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.nodes.categoryRequestName.validationMessage, '');
+  assert.equal(h.nodes.categoryRequestNameError.textContent, '');
+  submit(h, '   ');
+  h.nodes.categoryRequestName.value = '  Corrected   name  ';
+  h.nodes.categoryRequestName.dispatch('input');
+  assert.equal(h.nodes.categoryRequestName.validationMessage, '');
+  h.nodes.categoryRequestForm.dispatch('submit');
+  assert.deepEqual(JSON.parse(h.requests[0].data), { name: 'Corrected name', description: 'example' });
+}
+for (const action of ['change', 'reset', 'session']) {
+  const h = harness(); submit(h, '   ');
+  assert.match(h.nodes.categoryRequestName.validationMessage, /whitespace/);
+  if (action === 'session') { h.cookies.username = 'another-seller'; h.pollSession(); }
+  else if (action === 'reset') h.nodes.categoryRequestForm.reset();
+  else h.nodes.categoryRequestName.dispatch('change');
+  assert.equal(h.nodes.categoryRequestName.validationMessage, '');
+  assert.equal(h.requests.length, 0);
+}
+const requestFormTag = html.match(/<form\b[^>]*id="categoryRequestForm"[^>]*>/s)[0];
+assert.doesNotMatch(requestFormTag, /\bnovalidate\b/);
+const nameTag = html.match(/<input\b[^>]*id="categoryRequestName"[^>]*>/s)[0];
+assert.equal((nameTag.match(/\brequired\b/g) || []).length, 1);
+assert.match(nameTag, /maxlength="120"/);
+assert.match(html.match(/<textarea\b[^>]*id="categoryRequestDescription"[^>]*>/s)[0], /maxlength="1000"/);
 
 assert.match(html, /assets\/js\/category-requests\.js/);
 assert.ok(html.indexOf('id="categoryRequestForm"') < html.indexOf('id="productForm"'));

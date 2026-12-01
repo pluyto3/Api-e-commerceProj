@@ -68,6 +68,7 @@
         historySequence++;
         clearHistory();
         form.reset();
+        nameInput.setCustomValidity("");
         clearErrors();
         message.textContent = "";
         submitting = false;
@@ -239,6 +240,10 @@
       target.textContent = text;
     }
 
+    nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
+    nameInput.addEventListener("change", () => nameInput.setCustomValidity(""));
+    form.addEventListener("reset", () => nameInput.setCustomValidity(""));
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       const session = syncSession();
@@ -247,8 +252,15 @@
       message.textContent = "";
       const name = nameInput.value.replace(/\s+/gu, " ").trim();
       const description = descriptionInput.value;
+      nameInput.setCustomValidity("");
+      if (!name) {
+        // Empty values use required; nonempty whitespace needs a custom constraint.
+        if (nameInput.value) nameInput.setCustomValidity("Enter a category name containing more than whitespace.");
+        nameInput.reportValidity();
+        return;
+      }
       let invalid = false;
-      if (!name || Array.from(name).length > 120) {
+      if (Array.from(name).length > 120) {
         fieldError("name", "Enter a category name of up to 120 characters.");
         invalid = true;
       }
