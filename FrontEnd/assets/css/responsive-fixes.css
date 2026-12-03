@@ -1420,6 +1420,8 @@ body.modal-open .navbar.sticky-top {
 }
 
 .brand-card-content {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -1486,7 +1488,9 @@ body.modal-open .navbar.sticky-top {
 .brand-card-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
+  margin-top: auto;
 }
 
 .brand-card-actions .btn {
@@ -1564,6 +1568,42 @@ body.modal-open .navbar.sticky-top {
   .brand-card-actions .btn {
     width: 100%;
   }
+}
+
+@media (min-width: 576px) {
+  #brandModal .modal-dialog {
+    max-width: 800px;
+    width: calc(100% - 3.5rem);
+  }
+}
+
+#brandModal input[type="file"] {
+  max-width: 100%;
+  height: auto;
+}
+
+#brandModal #createBrandImagePreview {
+  max-width: 100%;
+  max-height: 130px;
+  object-fit: contain;
+}
+
+@media (min-width: 576px) {
+  #editBrandModal .modal-dialog {
+    max-width: 800px;
+    width: calc(100% - 3.5rem);
+  }
+}
+
+#editBrandModal #currentImagePreview {
+  max-width: 100%;
+  max-height: 130px;
+  object-fit: contain;
+}
+
+#editBrandModal input[type="file"] {
+  max-width: 100%;
+  height: auto;
 }
 
 /* =======================================
@@ -1976,6 +2016,10 @@ body.modal-open .navbar.sticky-top {
 .product-management-panel {
   max-width: 1180px;
   margin: 0 auto 40px;
+}
+
+#addProductSection.d-none {
+  display: none !important;
 }
 
 .product-summary-grid {

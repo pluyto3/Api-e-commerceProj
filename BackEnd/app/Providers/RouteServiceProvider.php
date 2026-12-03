@@ -41,6 +41,10 @@ class RouteServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
+        RateLimiter::for('category-request-submissions', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip());
+        });
+
         RateLimiter::for('api', function (Request $request) {
             $rateLimitKey = $request->bearerToken()
                 ? sha1($request->bearerToken())

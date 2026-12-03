@@ -980,18 +980,22 @@ function loadBrands($select = $("#brand_id"), callback) {
         .empty()
         .append('<option value="" disabled selected>Select a brand</option>');
       (Array.isArray(brands) ? brands : []).forEach((brand) => {
-        if ((brand.status || "pending").toLowerCase() !== "approved") return;
+        if (
+          String(brand.status || "pending").toLowerCase() !== "approved" ||
+          ![true, 1, "1"].includes(brand.is_active)
+        )
+          return;
         const id = brand.brand_id || brand.id;
         const name = brand.name || brand.brand_name;
         if (id && name)
           $select.append(`<option value="${id}">${name}</option>`);
       });
-      if (callback) callback();
+      if (callback) callback(Array.isArray(brands) ? brands : []);
     },
     error: (xhr) => {
       console.error("Error loading brands:", xhr.responseText);
       $select.html("<option disabled>Error loading brands</option>");
-      if (callback) callback();
+      if (callback) callback(null);
     },
   });
 }
@@ -1583,7 +1587,7 @@ $(document).ready(function () {
     fd.set("category_id", categoryId);
     fd.set("brand_id", brandId);
 
-    $("#createProduct").text("Adding...").prop("disabled", true);
+    $("#createProduct").text("Submitting...").prop("disabled", true);
 
     $.ajax({
       url: `${ip}/api/products`,
@@ -1593,7 +1597,7 @@ $(document).ready(function () {
       contentType: false,
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       success: (res, _, xhr) => {
-        $("#createProduct").text("Create").prop("disabled", false);
+        $("#createProduct").text("Submit for Review").prop("disabled", false);
         Swal.fire({
           icon: "success",
           title: "Product Added",
@@ -1607,7 +1611,7 @@ $(document).ready(function () {
         });
       },
       error: (xhr) => {
-        $("#createProduct").text("Create").prop("disabled", false);
+        $("#createProduct").text("Submit for Review").prop("disabled", false);
         let msg = xhr.responseJSON?.msg || "Failed to add product";
         if (xhr.status === 422 && xhr.responseJSON?.errors) {
           msg = Object.values(xhr.responseJSON.errors)
@@ -1622,6 +1626,20 @@ $(document).ready(function () {
   // =======================================
   // Open Product Edit Modal
   // =======================================
+  function setEditProductButtonLabel(mode) {
+    if (mode === "request-edit") {
+      $("#updateProductBtn").html(
+        '<i class="fas fa-paper-plane"></i> Submit for Review',
+      );
+    } else if (mode === "resubmit") {
+      $("#updateProductBtn").html(
+        '<i class="fas fa-redo"></i> Resubmit for Review',
+      );
+    } else {
+      $("#updateProductBtn").text("Update");
+    }
+  }
+
   function openProductEditModal(productId, mode = "edit") {
     const product = allProducts.find(
       (p) => String(p.product_id) === String(productId),
@@ -1640,19 +1658,51 @@ $(document).ready(function () {
 
     // Remember why the modal was opened
     $("#editProductForm").data("edit-mode", mode);
+    $("#editProductBrandNotice").empty().addClass("d-none");
 
     loadCategories($("#edit_category_id"), () => {
-      loadBrands($("#edit_brand_id"), () => {
+      loadBrands($("#edit_brand_id"), (brands) => {
         $("#edit_category_id").val(
           product.category_id || product.category?.category_id,
         );
 
-        $("#edit_brand_id").val(product.brand_id || product.brand?.brand_id);
+        const $brandSelect = $("#edit_brand_id");
+        const assignedBrandId = product.brand_id || product.brand?.brand_id;
+        const $notice = $("#editProductBrandNotice");
+        $brandSelect.val(assignedBrandId);
+
+        if (brands === null) {
+          $brandSelect.val("");
+          $notice
+            .text(
+              `Current assigned brand: ${getProductBrandName(product)}. ` +
+              "Brand choices could not be loaded. Close and reopen this form to retry before submitting changes.",
+            )
+            .removeClass("d-none");
+        } else if (!$brandSelect.val()) {
+          const assignedBrand = brands.find(
+            (brand) =>
+              String(brand.brand_id || brand.id) === String(assignedBrandId),
+          );
+          const inactive =
+            assignedBrand &&
+            [false, 0, "0"].includes(assignedBrand.is_active);
+          $brandSelect.val("");
+          $notice
+            .text(
+              `Current assigned brand: ${getProductBrandName(product)} ` +
+              `(${inactive ? "Inactive" : "Unavailable for selection"}). ` +
+              "Select an approved active replacement brand before submitting changes. " +
+              "Closing without submitting keeps the existing brand.",
+            )
+            .removeClass("d-none");
+        }
 
         $("#edit_product_name").val(product.product_name || "");
         $("#edit_product_price").val(product.product_price || "");
         $("#edit_product_description").val(product.product_description || "");
         $("#edit_stock_quantity").val(product.stock_quantity ?? 0);
+        $("#edit_original_stock_quantity").val(product.stock_quantity ?? 0);
         $("#edit_status").val(product.status || "active");
 
         if (product.image) {
@@ -1663,21 +1713,33 @@ $(document).ready(function () {
           $("#edit_image_preview").hide();
         }
 
+        let approvalNotice =
+          "Approval status is unavailable. Please check the product's status before submitting changes.";
+        switch (String(product.approval_status ?? "").trim().toLowerCase()) {
+          case "pending":
+            approvalNotice =
+              "This product is awaiting administrator approval. You can update its details while it is pending.";
+            break;
+          case "approved":
+            approvalNotice =
+              "Changes to approved products require administrator review. Submitting changes will return this product to Pending status.";
+            break;
+          case "rejected":
+            approvalNotice =
+              "This product was rejected. Update its details and resubmit it for administrator review.";
+            break;
+        }
+        $("#editProductApprovalNotice").text(approvalNotice);
+
         // Change modal wording depending on edit type
         if (mode === "request-edit") {
           $("#editProductModalLabel").text("Request Product Update");
-          $("#updateProductBtn").html(
-            '<i class="fas fa-paper-plane"></i> Submit for Review',
-          );
         } else if (mode === "resubmit") {
           $("#editProductModalLabel").text("Edit and Resubmit Product");
-          $("#updateProductBtn").html(
-            '<i class="fas fa-redo"></i> Resubmit for Review',
-          );
         } else {
           $("#editProductModalLabel").text("Edit Product");
-          $("#updateProductBtn").text("Update");
         }
+        setEditProductButtonLabel(mode);
 
         $("#editProductModal").modal("show");
       });
@@ -1759,7 +1821,10 @@ $(document).ready(function () {
       contentType: false,
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       success: (res) => {
-        $("#updateProductBtn").text("Update").prop("disabled", false);
+        setEditProductButtonLabel(
+          $("#editProductForm").data("edit-mode") || "edit",
+        );
+        $("#updateProductBtn").prop("disabled", false);
         let title = "Product Updated";
         let message = "Product details have been updated successfully.";
 
@@ -1784,7 +1849,10 @@ $(document).ready(function () {
         });
       },
       error: (xhr) => {
-        $("#updateProductBtn").text("Update").prop("disabled", false);
+        setEditProductButtonLabel(
+          $("#editProductForm").data("edit-mode") || "edit",
+        );
+        $("#updateProductBtn").prop("disabled", false);
         let msg = xhr.responseJSON?.msg || "Failed to update product";
         if (xhr.status === 422 && xhr.responseJSON?.errors) {
           msg = Object.values(xhr.responseJSON.errors)
