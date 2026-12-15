@@ -1,6 +1,32 @@
 # Hanz-Go testing and evidence
 
-## CAT-REQ-001 native validation correction, 2026-12-01
+## CAT-REQ-001 Office PC integration evidence consolidation, 2026-12-02
+
+**Provenance / scope:** Documentation-only consolidation of supplied reports; no runtime checks repeated. Environment is reported as Office PC local MySQL `ecommerce`; runtime revision, effective API/database configuration and isolation were not independently verified here. Migration evidence is Codex-reported (reported by a prior audit); integration results are owner-reported. These specific results supersede earlier blanket NOT TESTED statements. Earlier dated sections remain historical evidence of their respective tasks.
+
+**Owner-approved retention:** Category Requests are retained when the referenced seller account is deleted, and `seller_id` becomes NULL. Verified in code: the migration declares nullable `seller_id` with `nullOnDelete()`. Runtime seller deletion was not independently tested here.
+
+| ID | Result / provenance | Supplied evidence and limits |
+|---|---|---|
+| CAT-REQ-001-MIG-01 | PASS - Codex-reported | Targeted migration executed once against local MySQL `ecommerce`; schema, migration ledger entry and preservation checks reported as passing. The earlier MIG-01 handoff reported the executed migration command and successful completion. Neither the terminal output nor the database was independently reverified during this documentation-only consolidation. |
+| CAT-REQ-001-04 | PASS - owner-reported | Seller submission success and request history visible; GET 200; POST 201 not independently captured. |
+| CAT-REQ-001-04B | PASS - owner-reported | Pending request absent from Product category dropdown. |
+| CAT-REQ-001-05 | PASS - owner-reported | Second seller GET 200; first seller's request absent. |
+| CAT-REQ-001-06 | PASS - owner-reported | Unauthenticated history GET returned 401. |
+| CAT-REQ-001-07 | PASS - owner-reported | Authenticated buyer history GET returned 403; screenshot supplied by owner, not independently inspected by Codex in this session. |
+| CAT-REQ-001-08 | PASS - owner-reported | Authenticated buyer submission POST returned 403. |
+| CAT-REQ-001-10 | PASS - owner-reported | Whitespace-only name rejected with 422; no new request visible. |
+| CAT-REQ-001-11 | PASS - owner-reported | Client-supplied `status=approved` rejected with 422 and `fields` error; no request created per owner report. |
+| CAT-REQ-001-12 | PASS - owner-reported | Description of 1,001 characters rejected with 422 and `description` error; no new request visible. |
+| CAT-REQ-001-09 | NOT TESTED / deferred | Duplicate request behavior not exercised; implementation default remains separate from an approved duplicate policy. |
+
+**Preserved browser evidence:** CAT-REQ-001-BROWSER-01/02/03 remain PASS - owner-reported. Their original evidence and limitations below are unchanged; blocked-request validation is distinct from later integration evidence.
+
+**Evidence boundaries / outstanding tests:** Browser/API success, history retrieval and absence from displayed history do not constitute direct database row inspection. Persistence is inferred from reported retrieval/UI observations, not independently verified in rows. Pagination, rate-limit enforcement, inactive accounts and production behavior remain NOT TESTED. Guarded database-backed feature-suite execution, runtime seller-deletion behavior and rollback are not established by these reports. No comprehensive backend or production acceptance is claimed.
+
+**Checks in this task:** Read-only Git/source/document inspection and `git diff --check` only; no application tests, API requests, browser tests, migrations or database operations. Human acceptance remains pending.
+
+## Historical CAT-REQ-001 native validation correction, 2026-12-01
 
 **Owner / baseline:** Owner-approved bounded local correction on `fix/auth-ui-main-20261118`, HEAD `f13ffcb4a01850ebc50da995a5dc72b7dcc555b9`. Pre-existing Office HTML formatting changes of unknown origin were initially retained as the temporary baseline. Final cleanup preserved the Office-formatted file in a byte-verified temporary backup: `C:/Users/REG_AD~1/AppData/Local/Temp/hanzgo-office-product-preserved-1796098864515.html`. The tracked HTML diff against `f13ffcb` now contains only removal of `novalidate` and the two maxlength additions, retaining one `required`; unrelated formatting is excluded. No Product form or Product JavaScript behavior was changed.
 
@@ -13,7 +39,7 @@
 **Limitations / acceptance:** Actual backend integration: NOT TESTED. Browser validation evidence does not establish successful backend submission or database persistence. Final cleanup reran the offline Category Request suite, both JavaScript syntax checks and `git diff --check`: PASS. The first documentation cleanup script stopped on a CRLF paragraph-boundary assertion before writing documentation; the corrected script completed. No database, migration or production access occurred. Owner and ChatGPT acceptance remain required; no commit, push, merge or deployment performed. Three stashes and untracked `.worktrees/` preserved.
 
 
-## CAT-REQ-001 Phase 2 - seller interface, 2026-11-30
+## Historical CAT-REQ-001 Phase 2 - seller interface, 2026-11-30
 
 **Scope / verified in code:** Product Management has a separate, initially hidden seller request/history panel, entry points alongside both Product category selects and near Create Product, and a dedicated `category-requests.js`. The script hides the Product view while the panel is open, sequences modal transitions, uses bearer-authenticated JSON requests, paginates and inserts request data as text. It invalidates displayed history and pending responses on observed session changes. It does not insert request IDs into product selects or add review actions. The API contract and Phase 1 test limitations remain unchanged.
 
@@ -25,7 +51,7 @@ PHP 8.2.12 CLI ran an inline `DOMDocument`/`DOMXPath` check with `LIBXML_NONET`:
 
 **NOT TESTED:** No browser, real Bootstrap DOM, real file input, accessibility technology, responsive rendering, API, database or migration was exercised. Mock file/state objects do not prove actual browser preservation, focus restoration or keyboard behavior. The Phase 1 database migration and integration tests remain unexecuted and unauthorized by this task; API/backend availability and authorization are not proven. Session changes are checked on focus, page visibility, interaction and a one-second poll, so cookie-change detection is not instantaneous. The existing frontend configuration can select the production API for a nonlocal host; verify the target and obtain separate approval before any real test. Human acceptance and independent review remain pending.
 
-## CAT-REQ-001 Phase 1 - backend foundation, 2026-11-30
+## Historical CAT-REQ-001 Phase 1 - backend foundation, 2026-11-30
 
 **Scope / verified in code:** Add a separate request migration, model, active-seller bearer-token endpoints and a dedicated IP submission limiter. Existing Category/Product controllers, models, migrations, frontend and their route declarations are unchanged. The request API, provisional duplicate and retention decisions, and test gate are in `docs/CATEGORY_REQUESTS.md`. No UI, review endpoints or category creation from requests were added.
 

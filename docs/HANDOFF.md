@@ -1,6 +1,20 @@
 # Hanz-Go AI workflow handoff
 
-## CAT-REQ-001 native validation correction - local review, 2026-12-01
+## CAT-REQ-001 integration evidence consolidation - local review, 2026-12-02
+
+**Owner / scope:** Human owner authorized this bounded documentation-only update for ChatGPT and owner review. Verified in Git before editing: `C:/xampp/htdocs/e-commerce`, branch `fix/auth-ui-main-20261118`, HEAD `fd3906e19fc038cdb8074508d0303a4b53c5f432`, no tracked modifications, untracked `.worktrees/` and three stashes. No commit, push, merge or deployment authorized or performed.
+
+**Changed paths:** `docs/TESTING.md`, `docs/HANDOFF.md`, `docs/CATEGORY_REQUESTS.md`, `docs/BACKLOG.md` only.
+
+**Recorded evidence:** Owner approved retaining Category Requests with `seller_id` set to NULL on referenced seller deletion. CAT-REQ-001-MIG-01 is PASS - Codex-reported: targeted migration executed once on Office PC local MySQL `ecommerce`, with schema, ledger and preservation checks reported passing. The earlier MIG-01 handoff reported the executed migration command and successful completion. Neither the terminal output nor the database was independently reverified during this documentation-only consolidation. CAT-REQ-001-04, 04B, 05, 06, 07, 08, 10, 11 and 12 are PASS - owner-reported; see `docs/TESTING.md` for each observation. Seller success/history includes GET 200, without independently captured POST 201. Buyer history 403 includes an owner-supplied screenshot not inspected in this session. BROWSER-01/02/03 remain PASS - owner-reported.
+
+**Limits / risks:** No runtime configuration, database target/isolation, screenshots or rows were independently verified in this session. Browser/API observations do not establish direct row inspection; absence of a created request is recorded only within supplied owner/UI evidence. CAT-REQ-001-09 duplicates is NOT TESTED / deferred. Pagination, rate-limit enforcement, inactive accounts and production behavior remain NOT TESTED. Guarded feature-suite execution, runtime seller-deletion behavior and rollback are not established. The migration source still calls retention provisional; this stale source comment is unchanged under documentation-only scope. Earlier dated reports below describe their original task scope; broad untested/unexecuted statements are superseded only by the specific new evidence above.
+
+**Checks / review:** Read-only Git/source/document inspection; `git diff --check` PASS. Separate same-session second-pass review of the exact four-file documentation diff completed; this is not independent QA. No application tests rerun, API requests, browser tests, migrations or database operations. No databases, backups, worktrees or stashes created; `.worktrees/` and three existing stashes preserved. The initial documentation script could not launch the Windows Python alias and wrote nothing; the Node replacement completed.
+
+**Next action:** ChatGPT and human owner review this uncommitted documentation diff and accept or correct supplied evidence. Further runtime testing, commit, push, merge or deployment requires separate authorization. No application code or configuration changed.
+
+## Historical CAT-REQ-001 native validation correction - local review, 2026-12-01
 
 **Owner / baseline:** Owner-approved bounded local correction on `fix/auth-ui-main-20261118`, HEAD `f13ffcb4a01850ebc50da995a5dc72b7dcc555b9`. Pre-existing Office HTML formatting changes of unknown origin were initially retained as the temporary baseline. Final cleanup preserved the Office-formatted file in a byte-verified temporary backup: `C:/Users/REG_AD~1/AppData/Local/Temp/hanzgo-office-product-preserved-1796098864515.html`. The tracked HTML diff against `f13ffcb` now contains only removal of `novalidate` and the two maxlength additions, retaining one `required`; unrelated formatting is excluded. No Product form or Product JavaScript behavior was changed.
 
@@ -15,7 +29,7 @@
 **Changed paths:** `FrontEnd/product.html`, `FrontEnd/assets/js/category-requests.js`, `FrontEnd/tests/category-requests.test.cjs`, `docs/TESTING.md`, `docs/HANDOFF.md`. Next action: owner/ChatGPT pre-commit review and acceptance; actual backend integration remains NOT TESTED.
 
 
-## CAT-REQ-001 Phase 2 - seller interface, 2026-11-30
+## Historical CAT-REQ-001 Phase 2 - seller interface, 2026-11-30
 
 **Owner / scope:** The owner approved bounded local implementation and review. Initial Git state: branch `fix/auth-ui-main-20261118`, HEAD `51096eeae811b7af4896fa7697b78630da1fce0f`, clean working tree, two existing stashes. Phase 2 changes are uncommitted; no commit, push, merge or deployment is authorized.
 
@@ -27,7 +41,7 @@
 
 **Next action:** ChatGPT and owner review the UI and decide whether to authorize controlled browser/integration tests only after independently verifying a disposable synthetic environment and API target. Phase 1 retention requires final owner review before migration execution. Do not commit, push, merge, deploy, access a database or disturb the stashes without authorization.
 
-## CAT-REQ-001 Phase 1 - backend foundation, 2026-11-30
+## Historical CAT-REQ-001 Phase 1 - backend foundation, 2026-11-30
 
 **Owner / scope:** Human owner approved bounded local backend implementation and review. Codex implemented it on `fix/auth-ui-main-20261118`, baseline `d3a6ce5117420dc95798b3561dedde2f1e53338a`; at that time changes were uncommitted. They are now committed at `51096ee`. Initial working tree was clean and both existing stashes were preserved. No commit, push, merge, deployment, database access or migration execution was authorized by the original implementation task.
 

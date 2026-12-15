@@ -1,6 +1,6 @@
 # CAT-REQ-001 Phase 1: seller category requests
 
-**Status:** Phase 1 backend foundation is committed at `51096ee`; database-backed behavior is not tested. Phase 2 seller UI is approved for bounded local implementation and review and is currently uncommitted. No migration execution, deployment or merge is authorized by this specification.
+**Status (2026-12-02):** Backend foundation and seller UI/native validation are committed through `fd3906e` (Phase 1 at `51096ee`, Phase 2 at `f13ffcb`). Controlled Office PC migration is PASS - Codex-reported; selected local integration cases are PASS - owner-reported. This update authorizes no further runtime execution, merge or deployment.
 
 ## Phase 1 contract
 
@@ -18,12 +18,12 @@ Missing or invalid tokens return `401`; inactive users or roles other than selle
 
 The local Product Management UI adds seller-only entry points beside both Product category selectors and near Create Product. One separate panel submits `name` and `description` and lists the signed-in seller's paginated history. It displays status, submitted date and last updated date, not a reviewer, review date or rejection reason. Request names and IDs never populate the Product category selector. It preserves the Product forms while the panel is open and shows appropriate loading, validation, authentication, rate-limit and unavailable states. A failed or timed-out submission may have been saved; the UI does not automatically retry and offers history refresh. Duplicate requests are permitted by the current API.
 
-**Evidence limits:** The interface has only offline mocked coverage; browser, accessibility, real API and database-backed behavior are not verified. The Phase 1 migration has not been executed under this task. See `docs/TESTING.md` for actual checks and `docs/HANDOFF.md` for review status.
+**Evidence limits / current local results:** In addition to earlier offline coverage, CAT-REQ-001-MIG-01 is PASS - Codex-reported: targeted migration executed once on local MySQL `ecommerce`, with schema, ledger and preservation checks reported passing. CAT-REQ-001-04, 04B, 05, 06, 07, 08, 10, 11 and 12 are PASS - owner-reported; BROWSER-01/02/03 remain PASS - owner-reported. Seller submission/history includes GET 200; POST 201 was not independently captured. Browser/API retrieval and absence observations are not direct database row inspection. CAT-REQ-001-09 duplicates is NOT TESTED / deferred; pagination, rate-limit enforcement, inactive accounts and production behavior remain NOT TESTED. No tests or database operations repeated here. See `docs/TESTING.md` for the case ledger and `docs/HANDOFF.md` for provenance and review status.
 
-## Provisional decisions and release gates
+## Decisions and remaining release gates
 
 - **Duplicates:** Multiple requests for the same name are permitted, including by the same seller. This is an implementation default for owner review, not a final approval or catalog uniqueness policy.
-- **Retention:** The migration makes `seller_id` nullable and sets it to null when the user is deleted, retaining the request without a duplicate seller profile. This retention/deletion design requires final owner review before migration execution; subsequent privacy, account deletion and retention policy decisions may require a different design.
-- The migration has no category foreign key and does not modify `categories`. It has not been executed. Confirm actual schema compatibility and migration/rollback behavior in an independently verified, separately authorized disposable environment before execution.
+- **Retention - owner-approved:** Category Requests are retained when the referenced seller account is deleted, and `seller_id` becomes NULL. Verified in code: nullable seller reference with `nullOnDelete()`. Runtime seller deletion was not independently tested here. The migration comment still calls retention provisional; it is outdated and left unchanged under documentation-only scope.
+- Verified in code: the migration has no category foreign key and does not modify `categories`. Controlled local execution and schema/ledger/preservation checks are reported PASS under MIG-01, not independently reverified here. Rollback and deployed schema compatibility remain unverified; future database operations require separately approved scope and environment verification.
 - Future approval needs an owner-approved duplicate/normalization policy and database-enforced uniqueness coordinated with ordinary category creation and rename. Existing legacy Category approval handlers must not be reactivated by this work.
 - The guarded feature tests are not authorization to use a database. A matching test schema name or loopback connection is not proof of isolation. External isolation verification, separate owner authorization, a suitable restricted account and an already prepared schema are required before database-backed tests.
