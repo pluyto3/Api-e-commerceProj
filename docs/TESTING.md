@@ -1,5 +1,51 @@
 # Hanz-Go testing and evidence
 
+## AUTH-REGRESSION-001 GitHub handoff evidence - 2026-12-22
+
+**Reported by owner / prior review:** ChatGPT independently reviewed the Phase A application diff against `a70de46`. JavaScript syntax checks and both offline frontend tests passed in ChatGPT's isolated review workspace. Their exact commands, output and individual test names were not supplied for this documentation update; they were not independently inspected or rerun here. The older Phase A entry below records the original Old Home PC environment, where those frontend checks were not run.
+
+**Schema evidence:** The owner reports that Old Home PC schema and migration-ledger compatibility for the authentication changes was confirmed from owner-supplied PowerShell outputs; those outputs were not reexamined during this update. The Phase B entry below separately records Codex's local metadata and migration-ledger checks and their limits.
+
+**Phase B / Codex-reported:** Nine prepared backend integration cases passed, with zero failures or skips. Individual results, the command, isolation evidence and limitations remain in the following historical entry. No test was rerun for this documentation-only handoff.
+
+**Pending / next action:** Manual browser testing, real email delivery, concurrency and production testing remain pending. Synchronize with Office PC, verify an approved local target and synthetic records, and resume `AUTH-BROWSER-01`. Hostinger and Vercel deployment are deferred until local readiness review and require human approval.
+
+## AUTH-REGRESSION-001 Phase B - controlled local integration, 2026-12-21
+
+**Owner-approved scope / environment:** Old Home PC, Windows, `C:/xampp/htdocs/Api-e-commerceProj`; verified branch `fix/auth-ui-main-20261118` at `a70de4667ce337ae58deb03c0de1022171d993a8`. The uncommitted Phase A paths and both pre-existing stashes were present. PHP CLI 8.2.12 and local MariaDB 10.4.32 were used. This section supersedes only the Phase A statement that this suite had not yet run; the older section records its original time and scope.
+
+**Isolation, verified locally:** Before creation, the requested `hanzgo_auth001_test_20261221` database and matching test account name were unused. Read-only `information_schema` and migration-ledger checks on local `ecommerce` confirmed both historical authentication migrations in batch 11, the relevant columns, InnoDB engines and cascading history FK. Only the `users` and `password_histories` table structures were copied using `SHOW CREATE TABLE`; no rows, hashes, tokens, triggers, routines or other business data were copied. Both test tables are InnoDB; 21 column definitions and seven index parts matched on the inspected metadata, and the test FK points within the test database and cascades. No test triggers exist. The dedicated account is restricted to SELECT, INSERT, UPDATE and DELETE on those two test tables, with no global or schema-level privileges; a direct attempt to read `ecommerce.users` was denied. The database and restricted account remain in place; the randomly generated account password was used only in memory and is not recorded.
+
+**Execution:** A temporary PHP harness created the schema-only test tables and account, verified identity/privileges and empty tables, then launched from `BackEnd/`: `C:/xampp/php/php.exe -d allow_url_fopen=0 -d disable_functions=curl_exec,curl_multi_exec,fsockopen,pfsockopen,stream_socket_client,socket_connect vendor/phpunit/phpunit/phpunit --configuration phpunit.xml --no-coverage --do-not-cache-result --log-junit <temporary-file> tests/Feature/AuthenticationRegressionTest.php`. PHPUnit exited 0. Process-only settings supplied the test DB/account, testing environment, array cache/session/mail, synchronous queue, null broadcast/logging, a temporary application key and disabled proxy targets; the existing `.env` was not changed. The suite guards verified the effective configuration and test DB identity; mail calls in these scenarios were mocked. Inspected request paths did not invoke Firebase; PHP network functions were additionally disabled, but traffic was not independently monitored. The temporary harness and JUnit file were removed.
+
+| Prepared case | Result |
+|---|---|
+| `test_reset_requires_a_recent_timestamp_and_consumes_the_token` | PASS |
+| `test_forgot_generates_a_long_token_and_replaces_the_old_one` | PASS |
+| `test_unverified_accounts_cannot_request_a_reset` | PASS |
+| `test_current_and_five_previous_passwords_are_shared_across_both_paths` | PASS |
+| `test_validation_and_failed_profile_change_do_not_update_the_account` | PASS |
+| `test_profile_validation_and_ordinary_edits` | PASS |
+| `test_reset_mail_failure_clears_only_its_own_token` | PASS |
+| `test_reset_mail_failure_preserves_a_superseding_token` | PASS |
+| `test_registration_failure_reports_account_created_and_mail_failure` | PASS |
+
+**Failed / skipped:** none in the nine reported PHPUnit cases. **Rollback evidence:** the suite wraps each case in a transaction and registers rollback on teardown; both test tables had zero rows after the run, confirmed again by a separate admin read. This supports cleanup but is not an independent transaction trace or a concurrency test. The source database was only read by the preparation/verification commands, and the suite account was denied access to it; no migration, seeder, or test write was directed to `ecommerce`. Independent monitoring of unrelated concurrent changes to `ecommerce` was not performed.
+
+**Not tested:** multi-connection races, independent transaction-failure injection, exact sub-minute expiry boundary, case-sensitive reset-token matching, real delivery, Firebase integration, successful registration/resend, login/logout, browser/frontend behavior, production, and broader authorization/security behavior. One post-run metadata query failed because it requested a nonexistent `information_schema.REFERENTIAL_CONSTRAINTS` column; a corrected join passed and confirmed the test FK. No application implementation was changed to obtain these results. ChatGPT and human review are required; no commit, push, merge or deployment was performed.
+
+## AUTH-REGRESSION-001 Phase A - source and test preparation, 2026-12-21
+
+**Environment:** Old Home PC, Windows PowerShell, `C:/xampp/htdocs/Api-e-commerceProj`, branch `fix/auth-ui-main-20261118`, baseline `a70de4667ce337ae58deb03c0de1022171d993a8`; initial worktree clean. Historical manual results below remain prior reported evidence and were not rerun.
+
+**Checks executed:** `C:/xampp/php/php.exe -l` on `BackEnd/app/Http/Controllers/AuthController.php`, `BackEnd/tests/Feature/AuthenticationRegressionTest.php` and the two restored authentication migration files: PASS, each reported no syntax errors. `git diff --check`: PASS for tracked changes. Read-only line-content comparison of each restored migration with `bec8f9a`: MATCH; this does not establish database compatibility. Same-session second-pass source review covers locking, failure cleanup, frontend response handling and changed paths; it is not independent QA.
+
+An initial PowerShell line comparison of historical handoff text reported a mismatch; Git's subsequent diff showed only the new inserted section and no deleted lines. The line comparison itself is not claimed as a pass.
+
+**Prepared, not executed:** `BackEnd/tests/Feature/AuthenticationRegressionTest.php` has a pre-bootstrap guard for a separately approved local test database and synthetic fixtures; it covers reset timing/consumption, token replacement, current/previous-five history across paths, profile validation, and mocked reset/registration mail failures including supersession. Guards do not establish isolation or authorize execution. `FrontEnd/tests/auth-regression.test.cjs` covers mocked registration delivery feedback and reset field errors/console behavior. Node.js was unavailable on PATH and in checked standard locations, so JavaScript syntax checks and frontend tests were not executed. No PHPUnit, API, browser, database, migration, seeder, email or push operation ran.
+
+**Still required after separate approval:** Independently verify an isolated disposable database and effective API/mail targets and reconcile schema and migration ledger. Execute prepared tests; add or conduct controlled multi-connection tests for simultaneous reset consumption, reset versus profile change, transaction rollback, and a failed delivery racing a newer request. Check exact expiration boundaries, case-sensitive token matching, registration/resend, email delivery behavior, role/profile and unrelated UI regression using synthetic records. No concurrency, delivery, live deployment, or comprehensive security result is claimed.
+
 ## Console token logging correction - local review, 2026-12-21
 
 **Owner / approved scope:** Human owner authorized removal of the sensitive startup Console statement in FrontEnd/assets/js/product.js and updates to these two evidence documents, for ChatGPT and owner review. Office PC is owner-reported; checks ran locally in Windows PowerShell / Node at C:/xampp/htdocs/e-commerce. Verified in Git: branch fix/auth-ui-main-20261118, baseline 6d465390c544a43c966a978d2b05ca7b9b0b1be1, no initial tracked changes, existing untracked .worktrees/ and three stashes. No baseline discrepancy found.

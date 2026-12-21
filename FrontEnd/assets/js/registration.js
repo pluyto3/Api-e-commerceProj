@@ -62,10 +62,13 @@ $(document).ready(function () {
 
         $("#signupForm")[0].reset();
 
+        const emailFailed = res.verification_email_sent === false;
         Swal.fire({
-          title: "Successfully Registered",
-          text: "Registration successful. Please check your email for verification.",
-          icon: "success",
+          title: emailFailed ? "Account Created" : "Successfully Registered",
+          text: emailFailed
+            ? res.msg || "Your account was created, but the verification email could not be sent. Use Resend Verification Email on the login page."
+            : "Registration successful. Please check your email for verification.",
+          icon: emailFailed ? "warning" : "success",
         }).then(() => {
           window.location.replace("login.html");
         });
