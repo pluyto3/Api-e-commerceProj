@@ -17,7 +17,6 @@ let approvedOrdersCache = [];
 let activeProductFilter = "all";
 let productSearchTerm = "";
 
-console.log("adminProductApproval.js loaded", { token, usr, role, ip });
 
 function canUseCart() {
   return role === "user" || role === "seller";
