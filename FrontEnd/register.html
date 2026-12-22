@@ -85,18 +85,39 @@
           </div>
 
           <div class="form-group">
-            <label for="fullname">Full Name</label>
+            <label for="first_name">First Name</label>
             <input
               type="text"
-              id="fullname"
-              name="fullname"
+              id="first_name"
+              name="first_name"
               class="form-control"
-              placeholder="Enter full name"
+              placeholder="Enter first name"
+              autocomplete="given-name"
+              aria-describedby="first_nameError fullnameError"
               required />
 
-            <small class="text-danger error-message" id="fullnameError"></small>
+            <small class="text-danger error-message" id="first_nameError"></small>
           </div>
         </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label for="middle_name">Middle Name (optional)</label>
+            <input type="text" id="middle_name" name="middle_name"
+              class="form-control" placeholder="Enter middle name"
+              autocomplete="additional-name" aria-describedby="fullnameError" />
+          </div>
+
+          <div class="form-group">
+            <label for="last_name">Last Name</label>
+            <input type="text" id="last_name" name="last_name"
+              class="form-control" placeholder="Enter last name"
+              autocomplete="family-name" aria-describedby="last_nameError fullnameError"
+              required />
+            <small class="text-danger error-message" id="last_nameError"></small>
+          </div>
+        </div>
+        <small class="text-danger error-message" id="fullnameError" role="alert"></small>
 
         <div class="row-2">
           <!-- Password -->

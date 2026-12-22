@@ -1,5 +1,51 @@
 # Hanz-Go testing and evidence
 
+## Office PC to Old Home PC browser evidence - December 22, 2026
+
+**Provenance - owner-reported, not independently verified:** The owner reports the following local Office PC browser and database observations. Codex did not inspect screenshots, network captures, email contents or database rows, or reproduce these runtime cases during this documentation task. Verified local checkout: `C:/xampp/htdocs/e-commerce`, branch `fix/auth-ui-main-20261118`, HEAD `a2a7005`, with the existing uncommitted registration changes. The exact runtime revision, effective API/database targets and isolation were not independently verified. No exact HTTP status codes were captured for the applicable API/link/login outcomes; none are assigned below.
+
+| Case | Owner-reported observation | Evidence limit |
+|---|---|---|
+| OFFICE-REG-01 | PASS - responsive registration layout observed at desktop and 320/375/600px | Visual observations only; not automated viewport/overflow measurements |
+| OFFICE-REG-02 | PASS - required first and last name validation | Browser validation evidence; server-side required-name enforcement is not established |
+| OFFICE-REG-03 | PASS - seven-character password rejected by frontend | Does not establish backend minimum-length rejection |
+| OFFICE-REG-04 | PASS - password mismatch rejected by API with field feedback | Exact HTTP status not captured |
+| OFFICE-REG-05 | PASS - customer registration succeeded without a middle name | Exact HTTP status not captured; only the reported customer path is covered |
+| OFFICE-REG-06 | PASS - combined fullname persisted in the local database | Owner-reported database observation, not direct Codex inspection |
+| OFFICE-AUTH-01 | PASS - unverified customer login rejected | Exact HTTP status not captured |
+| OFFICE-VERIFY-01 | PASS for delivery - actual verification email received in Spam | Receipt does not establish Inbox placement or general deliverability |
+| OFFICE-VERIFY-02 | PASS - verification link succeeded | Exact HTTP status not captured; raw JSON success UI recorded separately below |
+| OFFICE-VERIFY-03 | PASS - database verification timestamp populated | Owner-reported database observation, not direct Codex inspection |
+| OFFICE-AUTH-02 | PASS - verified customer login succeeded | Exact HTTP status not captured |
+
+**Separate finding - verification success UI:** Owner reports that the verification link displayed raw JSON success output. Successful verification and the presentation issue are separate observations. A user-facing confirmation/return-to-login flow is a proposed follow-up, not implemented or approved by this documentation task.
+
+**Separate finding - Spam placement:** Owner reports that the delivered verification message appeared in Spam. The cause and wider deliverability are not verified. This finding does not establish a sending-domain, provider or DNS fault and authorizes no configuration change.
+
+**Pending on Old Home PC:** Forgot password, reset password, password-history browser testing and resend verification remain pending. Existing offline mocks and historical backend integration evidence do not close these manual browser cases. The specific owner-reported outcomes above supersede earlier pending statements only for those cases; broader security, concurrency and production coverage remains open.
+
+**Transfer boundary:** The Office PC local test account and database do not automatically synchronize through Git. Uncommitted registration/documentation changes also do not automatically reach Old Home PC or GitHub. Before continuing, review and transfer the approved source changes through an owner-approved method, verify the destination revision and intended local API/disposable database, and agree on synthetic test-account setup. This handoff authorizes no database copy, account creation, mutation or migration. No account values, personal contact details, passwords, tokens, verification URLs or email contents are recorded.
+
+**Checks executed for this documentation task:** Windows PowerShell / Node v24.15.0: `node --check FrontEnd/assets/js/registration.js` and `node --check FrontEnd/tests/auth-regression.test.cjs` PASS (exit 0, no output each); `node --test FrontEnd/tests/auth-regression.test.cjs` PASS (7 tests, zero failed/skipped); `node FrontEnd/tests/profile-image-upload.test.cjs` PASS (11 tests, zero failed/skipped); `node FrontEnd/tests/category-requests.test.cjs` PASS (offline scenario success message); `git diff --check` PASS (exit 0, no output). These tests use synthetic DOM/AJAX mocks, not real API/email/database connections. Only documentation was edited in this task; existing registration files, stashes and worktrees were preserved. Separate same-session second-pass review completed; ChatGPT review and human acceptance remain pending. No runtime/browser/database operation, migration, commit, push, merge or deployment was performed by Codex for this update. Earlier entries below retain their original evidence and limits.
+
+## Registration name components - Office PC, 2026-12-22
+
+**Approved scope / verified in Git:** `C:/xampp/htdocs/e-commerce`, Windows PowerShell, Node v24.15.0, branch `fix/auth-ui-main-20261118`, baseline `a2a7005`. Initially no tracked changes; existing untracked `.worktrees/` and three stashes preserved.
+
+**Verified in code:** Required first/last and optional middle inputs use native name autocomplete. The handler trims components, joins non-empty components with one space and sends the existing `fullname` property. Blank required names and combined names over 255 Unicode code points (including inserted spaces) are rejected. Multiword names, Unicode, apostrophes and hyphens are retained. Backend fullname errors remain visible and associated with all name fields. Password length/confirmation/visibility markup, roles and email-failure feedback are preserved. Backend validation remains `required|string|max:255`; backend code was not changed or executed.
+
+**Executed offline checks:**
+
+- `node --check FrontEnd/assets/js/registration.js`, `node --check FrontEnd/assets/js/password-toggle.js`, `node --check FrontEnd/tests/auth-regression.test.cjs`: PASS, exit 0 each, no output.
+- `node --test FrontEnd/tests/auth-regression.test.cjs`: PASS, 7 tests, 0 failed/skipped. Covers delivery warning/success; empty/whitespace required names; optional middle and trimmed multiword/Unicode/punctuation composition; unchanged payload/endpoint; combined 255/256-code-point boundaries and separators, including supplementary Unicode; backend fullname/password-confirmation/email/role feedback; native validation/autocomplete/password markup; existing reset validation and no token logging.
+- `node FrontEnd/tests/category-requests.test.cjs`: PASS, exit 0, `PASS: offline category request script and markup scenarios`.
+- `node FrontEnd/tests/profile-image-upload.test.cjs`: PASS, 11 tests, 0 failed/skipped.
+- `git diff --check`: PASS, exit 0, no output, including after documentation edits.
+
+**Responsive source review / visual limit:** Verified in code: new fields use `.row-2`; unchanged `auth.css` provides two `minmax(0, 1fr)` columns above 600px, one column at/below 600px, minimum-width-zero groups, full-width controls and short-screen scrolling. Browser inventory returned `The browser access host is unavailable`; native fallback returned `Computer Use was not approved to use Google Chrome`. No visual browser PASS is claimed. Desktop and 320/375/600px visual checks remain pending, including long names/error wrapping and scrolling.
+
+**Limits / review:** Synthetic DOM/AJAX mocks execute actual frontend handlers without requests. Native browser validation bubbles, autofill, rendered layout and password-toggle interaction were not exercised; controls were checked by source/markup. No API, database, migration, seeder, backend integration, real email or production operation ran. Separate same-session second-pass source/diff review completed; independent ChatGPT review and human acceptance remain required. Historical evidence below is unchanged.
+
 ## AUTH-REGRESSION-001 GitHub handoff evidence - 2026-12-22
 
 **Reported by owner / prior review:** ChatGPT independently reviewed the Phase A application diff against `a70de46`. JavaScript syntax checks and both offline frontend tests passed in ChatGPT's isolated review workspace. Their exact commands, output and individual test names were not supplied for this documentation update; they were not independently inspected or rerun here. The older Phase A entry below records the original Old Home PC environment, where those frontend checks were not run.
