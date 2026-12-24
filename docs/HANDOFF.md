@@ -1,5 +1,17 @@
 # Hanz-Go AI workflow handoff
 
+## New Home PC authentication checkpoint - 2026-12-24
+
+**Owner and scope.** The human owner supplied the New Home PC evidence for the December 24 checkpoint (Philippine time). Codex updated only `docs/HANDOFF.md` and `docs/TESTING.md` on `fix/auth-ui-main-20261118` at `3222550`. The working tree was clean before documentation began.
+
+**Owner-reported results.** All nine manual browser scenarios passed, including reset email delivery after the local SSL fix. Laravel used standalone PHP 8.3.38. Configuring its CA bundle and restarting the server resolved the reported forgot-password failure (HTTP 503 initially, HTTP 200 on retry). The owner observed rejection of current and historical passwords, a consumed link and the original login password. Login succeeded after the first reset. The successful reset and login POST statuses were not captured.
+
+**Final state and limits.** The owner's final read-only check found two password-history rows and both reset fields `NULL` for the test account. Login with the final cleanup password remains unverified. The [New Home PC testing notes](TESTING.md#new-home-pc-authentication-checkpoint---2026-12-24) distinguish the intermediate and final checks, captured statuses and remaining tests. Manual coverage of all five history positions, retention and pruning, timed expiry, concurrency and resend verification remains open.
+
+**Codex checks.** `git diff --check` passed in Windows PowerShell (exit 0, no output). A second review of the diff in the same session confirmed changes only to the two documents, with historical entries preserved. Codex did not reproduce the owner-reported results, run application tests, send email, access the database, run migrations or change configuration.
+
+**Next action.** Stop for ChatGPT and owner review of the uncommitted documentation. Profile Management (requirement 4 of the 100-point rubric) is the next planned work, subject to separate approval. No commit, push, merge or deployment.
+
 ## Office PC to Old Home PC handoff - December 22, 2026
 
 **Owner / scope:** Human owner supplied browser/database evidence and approved documentation-only updates to `docs/HANDOFF.md` and `docs/TESTING.md`. Codex recorded that evidence and ran offline frontend checks. ChatGPT and owner review are required; no commit, push, merge or deployment was performed.

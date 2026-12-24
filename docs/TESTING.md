@@ -1,5 +1,69 @@
 # Hanz-Go testing and evidence
 
+## New Home PC authentication checkpoint - 2026-12-24
+
+**Owner-reported results.** All nine manual browser scenarios passed, one after an SSL configuration fix. The separate final database cleanup check also passed. For the December 24, 2026 checkpoint (Philippine time), the owner supplied a summary of PowerShell output and browser screenshots reviewed by ChatGPT. Codex did not inspect the original captures, rerun these tests or independently verify the running revision, API target or database isolation.
+
+### New Home PC setup reported by the owner
+
+- **Git.** The local branch `fix/auth-ui-main-20261118` fast-forwarded from `a70de46` to `3222550` and matched the remote. The working tree was clean before documentation began.
+- **Runtime.** Laravel 10.50.2 ran under standalone PHP 8.3.38 NTS x64 in `C:\php83`, with `C:\php83\php.ini`. The owner retained XAMPP PHP 8.5.13 and installed Composer 2.11.4, Node.js 24.24.0 and npm 11.21.3. Dependencies were installed from `composer.lock`, platform checks and package discovery passed, and a local application key was generated.
+- **Database.** The owner imported the Office PC database as `ecommerce` on local MariaDB 10.11.19. Laravel confirmed the connection at `127.0.0.1`. phpMyAdmin showed 21 tables. Checks confirmed `password_histories`, `category_requests` and `users.reset_token_created_at`. The reset and password-history checks used the imported, email-verified test account (`user_id` 15, `eljunBuyer5`).
+- **Migration records.** The imported ledger listed `2026_11_12_045623_create_password_histories_table` in batch 11 and `2026_11_13_073914_add_reset_token_created_at_to_users_table` in batch 12. No migrations were rerun.
+- **Local access.** The junction `C:\xampp\htdocs\e-commerce\FrontEnd` points to `C:\xampp\htdocs\Api-e-commerceProj\FrontEnd`. The login page loaded under `http://localhost/e-commerce/FrontEnd` with the API at `http://127.0.0.1:8000/api`. Setup and the certificate fix required no tracked application changes.
+
+### SSL failure and correction reported by the owner
+
+1. The initial `POST /api/forgot-password` returned **HTTP 503 Service Unavailable**. The UI displayed "Unable to send the password reset email. Please try again later." The database check returned `true` for both `reset_token` and `reset_token_created_at` being `NULL` after the delivery failure.
+2. Standalone PHP initially had empty `curl.cainfo` and `openssl.cafile` settings. An unauthenticated HTTPS request to `https://api.resend.com/domains` failed with cURL error 60, "SSL certificate problem: unable to get local issuer certificate."
+3. The owner obtained the Mozilla CA bundle from `curl.se`, saved it as `C:\php83\cacert.pem` and set both `curl.cainfo` and `openssl.cafile` to that path in `C:\php83\php.ini`. Laravel Tinker confirmed both effective settings.
+4. The same diagnostic returned **HTTP 401 Unauthorized**. This was expected without an API key and demonstrated HTTPS connectivity. Authenticated Resend API access was outside this diagnostic. The owner restarted the Laravel development server and repeated the browser request.
+
+### Manual browser results reported by the owner
+
+| Case | Result | Captured HTTP evidence | Browser and database observations |
+|---|---|---|---|
+| AUTH-BROWSER-07 | PASS after SSL fix | `POST /api/forgot-password` returned HTTP 503 initially and HTTP 200 on retry | "Reset Link Sent" appeared. The email reached the Gmail Inbox with the correct registered full name. Its link opened the local reset page. The database check returned `true` for a 64-character reset token and a non-null creation timestamp. Length alone establishes neither hashing nor expiry. |
+| AUTH-BROWSER-08A | PASS | No reset Fetch/XHR observed | A seven-character password triggered the browser's eight-character minimum warning. This exercised frontend validation only. |
+| AUTH-BROWSER-08B | PASS | No reset Fetch/XHR observed or HTTP status captured | Different passwords triggered "Passwords do not match." This exercised frontend validation only. |
+| AUTH-BROWSER-09 | PASS | Reset POST returned HTTP 422 | Reusing the current password produced "You cannot reuse your current or any of your previous five passwords." |
+| AUTH-BROWSER-10 | PASS | Successful reset POST status not captured | With a fresh link and an unused password, the UI showed "Password Reset" and "Your password has been reset successfully." A read-only check found one history row and returned `true` for both reset fields being `NULL`. |
+| AUTH-BROWSER-11 | PASS | Reset POST returned HTTP 400 Bad Request | Reopening the consumed link and submitting another unused, matching password produced "Invalid or expired reset token." This demonstrated single use. Time-based expiry remains untested in the browser. |
+| AUTH-BROWSER-12A | PASS | `POST /api/login` returned HTTP 401 Unauthorized | Login with the original password was rejected with "Wrong password." |
+| AUTH-BROWSER-12B | PASS | Successful `POST /api/login` status not captured | The new password produced "Logged in successfully" and a redirect to customer `index.html`. The navbar showed the test username. |
+| AUTH-BROWSER-13 | PASS | Reset POST returned HTTP 422 Unprocessable Content | After another reset email, reusing the original, now historical password produced the same rejection message as the current-password attempt. The history count remained one. Rejection added no row. |
+
+**After successful login.** The subsequent user information, public brands, public products and cart requests each returned HTTP 200. These four responses establish only the statuses of the follow-up requests.
+
+### Final reset-token clearance reported by the owner
+
+The intermediate check returned `1` history row and `false` for the combined null check. Clearance was still unconfirmed at that point. The owner supplied this final read-only Tinker command and output.
+
+```powershell
+php artisan tinker --execute="dump(DB::table('password_histories')->where('user_id', 15)->count()); dump(DB::table('users')->where('user_id', 15)->whereNull('reset_token')->whereNull('reset_token_created_at')->exists());"
+```
+
+```text
+2
+true
+```
+
+**Final check passed.** The account had two history rows, `reset_token = NULL` and `reset_token_created_at = NULL`. No reset token remained outstanding for this account. The check provides no evidence of wider token or session invalidation.
+
+**Inferred.** The change is consistent with another successful reset. The owner supplied no final cleanup UI screenshot or HTTP status. Login with the final cleanup password remains unverified.
+
+### Codex checks and remaining coverage
+
+**Verified locally by Codex.** The Windows PowerShell checkout at `C:\xampp\htdocs\Api-e-commerceProj` was clean at `3222550` before the initial draft. File metadata identifies XAMPP's `php.exe` as PHP 8.5.13. In the separate XAMPP configuration at `C:\xampp\php\php.ini`, both CA settings point to the existing `C:\xampp\apache\bin\curl-ca-bundle.crt` with Mozilla data dated 2026-11-05. These observations apply only to XAMPP. Composer's installed package metadata and lock file list Laravel 10.50.2. In `FrontEnd/assets/js/config.js`, localhost selects `http://127.0.0.1:8000` for the API.
+
+**Verified in code only.** In `BackEnd/app/Http/Controllers/AuthController.php`, `changeLockedPassword()` checks the current password and up to five previous hashes, records the outgoing hash and retains the latest five entries. On a successful reset, `resetPassword()` sets both `users.reset_token` and `users.reset_token_created_at` to `NULL`. Codex did not inspect database rows or reproduce these outcomes.
+
+**Pending manual tests.** Check all five previous-password positions, the five-entry retention limit and pruning, time-based reset expiry including the exact boundary, concurrent reset attempts, reset versus profile changes, login with the final cleanup password and resend verification. Server-side logout invalidation, broader authorization and production checks remain open.
+
+Only the reported scenarios update the December 22 follow-ups. The Office PC registration results and separate automated checks, including the Old Home PC Phase B suite, retain their original scope. All other pending tests remain open. This checkpoint does not establish complete authentication security coverage.
+
+**Codex execution.** `git diff --check` passed (exit 0, no output). Codex ran no browser, API, email, database or automated application tests for this checkpoint.
+
 ## Office PC to Old Home PC browser evidence - December 22, 2026
 
 **Provenance - owner-reported, not independently verified:** The owner reports the following local Office PC browser and database observations. Codex did not inspect screenshots, network captures, email contents or database rows, or reproduce these runtime cases during this documentation task. Verified local checkout: `C:/xampp/htdocs/e-commerce`, branch `fix/auth-ui-main-20261118`, HEAD `a2a7005`, with the existing uncommitted registration changes. The exact runtime revision, effective API/database targets and isolation were not independently verified. No exact HTTP status codes were captured for the applicable API/link/login outcomes; none are assigned below.
