@@ -37,6 +37,12 @@
 
 ### Final reset-token clearance reported by the owner
 
+**Evidence privacy.** Some owner-supplied browser screenshots
+contained visible reset tokens. Do not reproduce unredacted
+tokens in documentation or shared evidence. The final database
+check confirmed that no outstanding reset token remained for
+the tested account.
+
 The intermediate check returned `1` history row and `false` for the combined null check. Clearance was still unconfirmed at that point. The owner supplied this final read-only Tinker command and output.
 
 ```powershell
