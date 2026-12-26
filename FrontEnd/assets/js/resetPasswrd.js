@@ -22,7 +22,6 @@ function getToken() {
 
 $(document).ready(function () {
   const token = getToken();
-  console.log("Reset token:", token);
 
   if (!token || token === "resetPassword.html") {
     Swal.fire({
@@ -91,7 +90,10 @@ $(document).ready(function () {
       },
       error: function (xhr) {
         let msg = "Something went wrong.";
-        if (xhr.responseJSON && xhr.responseJSON.msg) {
+        if (xhr.responseJSON?.errors?.password?.length) {
+          msg = xhr.responseJSON.errors.password[0];
+          $("#passwordError").text(msg);
+        } else if (xhr.responseJSON && xhr.responseJSON.msg) {
           msg = xhr.responseJSON.msg;
         }
         Swal.fire({

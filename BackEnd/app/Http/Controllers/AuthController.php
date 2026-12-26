@@ -20,6 +20,36 @@ use App\Models\SupportTicket;
 
 class AuthController extends Controller
 {
+    /** Caller must hold the user's row lock inside a transaction. */
+    private function changeLockedPassword(User $user, string $newPassword): bool
+    {
+        if (Hash::check($newPassword, $user->password)) {
+            return false;
+        }
+
+        $history = DB::table('password_histories')
+            ->where('user_id', $user->user_id)->orderByDesc('id')
+            ->limit(5)->pluck('password_hash');
+        foreach ($history as $hash) {
+            if (Hash::check($newPassword, $hash)) {
+                return false;
+            }
+        }
+
+        DB::table('password_histories')->insert([
+            'user_id' => $user->user_id,
+            'password_hash' => $user->password,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $keep = DB::table('password_histories')->where('user_id', $user->user_id)
+            ->orderByDesc('id')->limit(5)->pluck('id');
+        DB::table('password_histories')->where('user_id', $user->user_id)
+            ->whereNotIn('id', $keep->all())->delete();
+        $user->password = Hash::make($newPassword);
+        return true;
+    }
+
     /**
      * User registration
      */
@@ -79,13 +109,15 @@ class AuthController extends Controller
             );
 
             return response()->json([
-                'msg' => 'Your account was created, but the verification email could not be sent. Please use Resend Verification Email on the login page.'
+                'msg' => 'Your account was created, but the verification email could not be sent. Please use Resend Verification Email on the login page.',
+                'verification_email_sent' => false,
             ], 201);
         }
 
         // Registration successful and verification email sent
         return response()->json([
             'msg' => 'User successfully registered. Please check your email to verify your account.',
+            'verification_email_sent' => true,
             'user' => $user->only([
                 'user_id',
                 'username',
@@ -348,13 +380,31 @@ class AuthController extends Controller
         }
 
         // Generate reset token only for verified accounts
-        $resetToken = Str::random(15);
+        $resetToken = Str::random(64);
 
         $user->reset_token = $resetToken;
+        $user->reset_token_created_at = now();
         $user->save();
 
         // Send reset email
-        $this->sendResetEmail($user);
+        try {
+            $this->sendResetEmail($user);
+        } catch (\Throwable $e) {
+            // Do not invalidate a newer request that superseded this one.
+            DB::transaction(function () use ($user, $resetToken) {
+                $account = User::whereKey($user->getKey())->lockForUpdate()->first();
+                if ($account && is_string($account->reset_token) &&
+                    hash_equals($account->reset_token, $resetToken)) {
+                    $account->reset_token = null;
+                    $account->reset_token_created_at = null;
+                    $account->save();
+                }
+            });
+            \Log::error('Reset email could not be sent.');
+            return response()->json([
+                'msg' => 'Unable to send the password reset email. Please try again later.',
+            ], 503);
+        }
 
         return response()->json([
             'msg' => 'Password reset link has been sent to your email.',
@@ -365,36 +415,28 @@ class AuthController extends Controller
      * PHP Mailer for sending reset email
      */
     public function sendResetEmail($user) {
+        $frontendUrl = rtrim(config('app.frontend_url'), '/');
+        $resetUrl = $frontendUrl . '/resetPassword.html?token=' . urlencode($user->reset_token);
+        $fullname = htmlspecialchars($user->fullname, ENT_QUOTES, 'UTF-8');
 
-        try {
+        $body = "
+            <h2>Reset Your Password</h2>
+            <p>Hello {$fullname},</p>
+            <p>You requested a password reset.</p>
+            <p>Please click the link below to reset your password:</p>
+            <p>
+                <a href='{$resetUrl}'>Reset Password</a>
+            </p>
+            <br>
+            <p>If you did not request this, you can ignore this email.</p>
+            <br>
+            <p>Thanks,<br>Hanz-Go Team</p>
+        ";
 
-            $frontendUrl = rtrim(config('app.frontend_url'), '/');
-            $resetUrl = $frontendUrl . '/resetPassword.html?token=' . urlencode($user->reset_token);
-            
-            $fullname = htmlspecialchars($user->fullname, ENT_QUOTES, 'UTF-8');
-
-            $body = "
-                <h2>Reset Your Password</h2>
-                <p>Hello {$fullname},</p>
-                <p>You requested a password reset.</p>
-                <p>Please click the link below to reset your password:</p>
-                <p>
-                    <a href='{$resetUrl}'>Reset Password</a>
-                </p>
-                <br>
-                <p>If you did not request this, you can ignore this email.</p>
-                <br>
-                <p>Thanks,<br>Hanz-Go Team</p>
-            ";
-
-            Mail::html($body, function ($message) use ($user) {
-                $message->to($user->email, $user->fullname)
-                    ->subject('Reset Your Password');
-            });
-
-        } catch (\Throwable $e) {
-            \Log::error('Reset email could not be sent: ' . $e->getMessage());
-        }
+        Mail::html($body, function ($message) use ($user) {
+            $message->to($user->email, $user->fullname)
+                ->subject('Reset Your Password');
+        });
     }
 
     /**
@@ -402,14 +444,6 @@ class AuthController extends Controller
     */
     
     public function resetPassword(Request $request, $token) {
-        $user = User::where('reset_token', $token)->first();
-
-        if (!$user) {
-            return response()->json([
-                'msg' => 'Invalid or expired reset token.'
-            ], 400);
-        }
-
         $validator = Validator::make($request->all(), [
             'password' => 'required|string|min:8|confirmed',
         ], [
@@ -424,10 +458,34 @@ class AuthController extends Controller
 
         $validated = $validator->validated();
 
-        // Update the user's password
-        $user->password = Hash::make($validated['password']);
-        $user->reset_token = null; // Clear the reset token
-        $user->save();
+        $result = DB::transaction(function () use ($token, $validated) {
+            $user = User::where('reset_token', $token)
+                ->whereNotNull('reset_token_created_at')
+                ->where('reset_token_created_at', '>', now()->subMinutes(60))
+                ->lockForUpdate()->first();
+
+            // Some database collations compare strings case-insensitively.
+            if (!$user || !is_string($user->reset_token) ||
+                !hash_equals($user->reset_token, $token)) {
+                return 'invalid';
+            }
+            if (!$this->changeLockedPassword($user, $validated['password'])) {
+                return 'reused';
+            }
+            $user->reset_token = null;
+            $user->reset_token_created_at = null;
+            $user->save();
+            return 'success';
+        });
+
+        if ($result === 'invalid') {
+            return response()->json(['msg' => 'Invalid or expired reset token.'], 400);
+        }
+        if ($result === 'reused') {
+            return response()->json([
+                'msg' => 'You cannot reuse your current or any of your previous five passwords.',
+            ], 422);
+        }
 
         return response()->json([
             'msg' => 'Password has been reset successfully. You can now log in with your new password.',
@@ -704,9 +762,30 @@ class AuthController extends Controller
 
         $validated = $validator->validated();
 
-        // Reject the entire update before assigning any account fields.
-        if (!empty($validated['password']) &&
-            !Hash::check($validated['current_password'], $user->password)) {
+        $result = DB::transaction(function () use ($user, $token, $validated) {
+            $account = User::whereKey($user->getKey())->lockForUpdate()->first();
+            if (!$account || !is_string($account->token) || !hash_equals($account->token, $token)) {
+                return 'invalid';
+            }
+            if (!empty($validated['password'])) {
+                if (!Hash::check($validated['current_password'], $account->password)) {
+                    return 'incorrect';
+                }
+                if (!$this->changeLockedPassword($account, $validated['password'])) {
+                    return 'reused';
+                }
+            }
+            $account->username = $validated['username'];
+            $account->phone_number = $validated['phone_number'];
+            $account->fullname = $validated['fullname'];
+            $account->save();
+            return $account;
+        });
+
+        if ($result === 'invalid') {
+            return response()->json(['msg' => 'Invalid Token.'], 401);
+        }
+        if ($result === 'incorrect') {
             return response()->json([
                 'errors' => [
                     'current_password' => ['The current password is incorrect.'],
@@ -714,16 +793,14 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $user->username = $validated['username'];
-        $user->phone_number = $validated['phone_number'];
-        $user->fullname = $validated['fullname'];
-
-        // Only change the password if a new password was entered
-        if (!empty($validated['password'])) {
-            $user->password = Hash::make($validated['password']);
+        if ($result === 'reused') {
+            return response()->json([
+                'errors' => [
+                    'password' => ['You cannot reuse your current or any of your previous five passwords.'],
+                ],
+            ], 422);
         }
-
-        $user->save();
+        $user = $result;
 
         return response()->json([
             'msg' => 'Profile updated successfully.',

@@ -36,6 +36,7 @@ class AddToCartController extends Controller
             'product' => function ($query) {
                 $query->select(
                     'product_id',
+                    'brand_id',
                     'product_name',
                     'product_price',
                     'stock_quantity',
@@ -45,6 +46,7 @@ class AddToCartController extends Controller
                     'seller_id'
                 );
             },
+            'product.brand',
         ])
             ->where('user_id', $user->user_id)
             ->get();
@@ -59,8 +61,19 @@ class AddToCartController extends Controller
                 $item->product
                     && $item->product->approval_status === 'approved'
                     && $item->product->status === 'active'
+                    && $item->product->brand
+                    && strtolower($item->product->brand->status ?? '') === 'approved'
+                    && $item->product->brand->is_active
                     && (int) $item->product->stock_quantity >= (int) $item->quantity
             );
+        });
+
+        // Brand data is used for availability, not added to the cart response.
+        $cartItems->each(function ($item) {
+            if ($item->product) {
+                $item->product->unsetRelation('brand');
+                $item->product->makeHidden('brand_id');
+            }
         });
 
         return response()->json([
@@ -87,12 +100,13 @@ class AddToCartController extends Controller
             'quantity'   => 'required|integer|min:1',
         ]);
 
-        $product = Product::find($validated['product_id']);
+        $product = Product::with('brand')->find($validated['product_id']);
         if (!$product) {
             return response()->json(['msg' => 'Product not found.'], 404);
         }
 
-        if (($product->approval_status ?? 'pending') !== 'approved' || ($product->status ?? 'active') !== 'active') {
+        if (($product->approval_status ?? 'pending') !== 'approved' || ($product->status ?? 'active') !== 'active' ||
+            !$product->brand || strtolower($product->brand->status ?? '') !== 'approved' || !$product->brand->is_active) {
             return response()->json([
                 'msg' => 'This product is not available for purchase.',
             ], 422);
@@ -177,7 +191,7 @@ class AddToCartController extends Controller
             'quantity' => 'required|integer|min:1',
         ]);
 
-        $cartItem = addToCart::with('product')
+        $cartItem = addToCart::with('product.brand')
             ->where('user_id', $user->user_id)
             ->where('addTocart_id', $id)
             ->first();
@@ -191,7 +205,8 @@ class AddToCartController extends Controller
             return response()->json(['msg' => 'Product not found.'], 404);
         }
 
-        if (($product->approval_status ?? 'pending') !== 'approved' || ($product->status ?? 'active') !== 'active') {
+        if (($product->approval_status ?? 'pending') !== 'approved' || ($product->status ?? 'active') !== 'active' ||
+            !$product->brand || strtolower($product->brand->status ?? '') !== 'approved' || !$product->brand->is_active) {
             return response()->json([
                 'msg' => 'This product is not available for purchase.',
             ], 422);

@@ -29,8 +29,33 @@ $(document).ready(function () {
     var phoneNum = $("#phone_number").val().trim();
     var pwd = $("#password").val();
     var confirmPwd = $("#password_confirmation").val();
-    var fnm = $("#fullname").val().trim();
+    var firstName = $("#first_name").val().trim();
+    var middleName = $("#middle_name").val().trim();
+    var lastName = $("#last_name").val().trim();
+    var fnm = [firstName, middleName, lastName].filter(Boolean).join(" ");
     var role = $("#role").val();
+
+    $(".error-message").text("");
+    $(".form-control").removeClass("is-invalid");
+
+    let invalidName = false;
+    if (!firstName) {
+      $("#first_nameError").text("Please enter a first name.");
+      $("#first_name").addClass("is-invalid");
+      invalidName = true;
+    }
+    if (!lastName) {
+      $("#last_nameError").text("Please enter a last name.");
+      $("#last_name").addClass("is-invalid");
+      invalidName = true;
+    }
+    // Count Unicode code points, matching the backend string-length limit.
+    if ([...fnm].length > 255) {
+      $("#fullnameError").text("Full name must not exceed 255 characters.");
+      $("#first_name, #middle_name, #last_name").addClass("is-invalid");
+      invalidName = true;
+    }
+    if (invalidName) return;
 
     if (!usr) {
       $("#usernameError").text("Please enter a username.");
@@ -62,10 +87,13 @@ $(document).ready(function () {
 
         $("#signupForm")[0].reset();
 
+        const emailFailed = res.verification_email_sent === false;
         Swal.fire({
-          title: "Successfully Registered",
-          text: "Registration successful. Please check your email for verification.",
-          icon: "success",
+          title: emailFailed ? "Account Created" : "Successfully Registered",
+          text: emailFailed
+            ? res.msg || "Your account was created, but the verification email could not be sent. Use Resend Verification Email on the login page."
+            : "Registration successful. Please check your email for verification.",
+          icon: emailFailed ? "warning" : "success",
         }).then(() => {
           window.location.replace("login.html");
         });
@@ -87,6 +115,9 @@ $(document).ready(function () {
             ) {
               $("#password_confirmationError").text(message);
               $("#password_confirmation").addClass("is-invalid");
+            } else if (field === "fullname") {
+              $("#fullnameError").text(message);
+              $("#first_name, #middle_name, #last_name").addClass("is-invalid");
             } else {
               $(`#${field}Error`).text(message);
               $(`#${field}`).addClass("is-invalid");

@@ -95,11 +95,12 @@ class BrandsController extends Controller
                         ->where('is_active', true);
                 })
 
-                // Seller's own pending/rejected requests.
+                // Seller's own brands, including inactive approved brands.
                 ->orWhere(function ($ownQuery) use ($user) {
                     $ownQuery
                         ->where('seller_id', $user->user_id)
                         ->whereIn('status', [
+                            'approved',
                             'pending',
                             'rejected'
                         ]);
@@ -115,9 +116,24 @@ class BrandsController extends Controller
 
         $brands = $brandsQuery->get();
 
-        $data = $brands->map(
-            fn ($brand) => $this->formatBrand($brand)
-        );
+        $manageableIds = $brands->filter(function ($brand) use ($user, $isActiveAdmin, $isActiveSeller, $publicScope) {
+            return !$publicScope && ($isActiveAdmin || ($isActiveSeller && (int) $brand->seller_id === (int) $user->user_id));
+        })->pluck('brand_id');
+
+        $referencedIds = collect();
+        if ($manageableIds->isNotEmpty()) {
+            $referencedIds = DB::table('products')->whereIn('brand_id', $manageableIds)->pluck('brand_id')
+                ->merge(DB::table('product_edit_requests')->whereIn('brand_id', $manageableIds)->pluck('brand_id'))
+                ->map(fn ($id) => (string) $id)->unique()->flip();
+        }
+
+        $data = $brands->map(function ($brand) use ($manageableIds, $referencedIds) {
+            $data = $this->formatBrand($brand);
+            if ($manageableIds->contains($brand->brand_id)) {
+                $data['deletion_eligible'] = !$referencedIds->has((string) $brand->brand_id);
+            }
+            return $data;
+        });
 
         return response()->json([
             'data' => $data
@@ -694,38 +710,7 @@ class BrandsController extends Controller
      */
     public function deactivateBrand(Request $request, $id)
     {
-        $brand = Brands::find($id);
-
-        if (!$brand) {
-            return response()->json([
-                'msg' => 'Brand not found.'
-            ], 404);
-        }
-
-        if (strtolower($brand->status ?? '') !== 'approved') {
-            return response()->json([
-                'msg' => 'Only approved Brands can be deactivated.'
-            ], 422);
-        }
-
-        if (!$brand->is_active) {
-            return response()->json([
-                'msg' => 'This Brand is already deactivated.'
-            ], 200);
-        }
-
-        $brand->is_active = false;
-        $brand->save();
-
-        $brand->load([
-            'seller',
-            'approver'
-        ]);
-
-        return response()->json([
-            'msg' => 'Brand deactivated successfully.',
-            'brand' => $this->formatBrand($brand),
-        ], 200);
+        return $this->changeBrandActivity($request, $id, false);
     }
 
     /**
@@ -733,38 +718,50 @@ class BrandsController extends Controller
      */
     public function reactivateBrand(Request $request, $id)
     {
-        $brand = Brands::find($id);
+        return $this->changeBrandActivity($request, $id, true);
+    }
 
-        if (!$brand) {
-            return response()->json([
-                'msg' => 'Brand not found.'
-            ], 404);
+    private function brandManagerError(?User $user, ?Brands $brand = null)
+    {
+        if (!$user) {
+            return response()->json(['msg' => 'No Token Provided or Invalid Token.'], 401);
         }
-
-        if (strtolower($brand->status ?? '') !== 'approved') {
-            return response()->json([
-                'msg' => 'Only approved Brands can be reactivated.'
-            ], 422);
+        if (!$user->is_active) {
+            return response()->json(['msg' => 'Your account has been deactivated.'], 403);
         }
+        if (!in_array($user->role, ['admin', 'seller'], true)) {
+            return response()->json(['msg' => 'Unauthorized.'], 403);
+        }
+        if ($brand && $user->role === 'seller' &&
+            (!$brand->seller_id || (int) $brand->seller_id !== (int) $user->user_id)) {
+            return response()->json(['msg' => 'Unauthorized. You can only manage your own Brands.'], 403);
+        }
+        return null;
+    }
 
-        if ($brand->is_active) {
+    private function changeBrandActivity(Request $request, $id, bool $active)
+    {
+        $user = $this->getAuthenticatedUser($request);
+        if ($error = $this->brandManagerError($user)) return $error;
+
+        return DB::transaction(function () use ($user, $id, $active) {
+            $brand = Brands::where('brand_id', $id)->lockForUpdate()->first();
+            if (!$brand) return response()->json(['msg' => 'Brand not found.'], 404);
+            if ($error = $this->brandManagerError($user, $brand)) return $error;
+            if (strtolower($brand->status ?? '') !== 'approved') {
+                return response()->json(['msg' => 'Only approved Brands can change availability.'], 422);
+            }
+            if ((bool) $brand->is_active === $active) {
+                return response()->json(['msg' => $active ? 'This Brand is already active.' : 'This Brand is already deactivated.'], 200);
+            }
+            $brand->is_active = $active;
+            $brand->save();
+            $brand->load(['seller', 'approver']);
             return response()->json([
-                'msg' => 'This Brand is already active.'
+                'msg' => $active ? 'Brand reactivated successfully.' : 'Brand deactivated successfully.',
+                'brand' => $this->formatBrand($brand),
             ], 200);
-        }
-
-        $brand->is_active = true;
-        $brand->save();
-
-        $brand->load([
-            'seller',
-            'approver'
-        ]);
-
-        return response()->json([
-            'msg' => 'Brand reactivated successfully.',
-            'brand' => $this->formatBrand($brand),
-        ], 200);
+        }, 3);
     }
 
     /**
@@ -773,100 +770,25 @@ class BrandsController extends Controller
     public function deleteBrands(Request $request, $id)
     {
         $user = $this->getAuthenticatedUser($request);
+        if ($error = $this->brandManagerError($user)) return $error;
 
-        if (!$user) {
-            return response()->json([
-                'msg' => 'No Token Provided or Invalid Token.'
-            ], 401);
-        }
+        return DB::transaction(function () use ($user, $id) {
+            $brand = Brands::where('brand_id', $id)->lockForUpdate()->first();
+            if (!$brand) return response()->json(['msg' => 'Brand not found.'], 404);
+            if ($error = $this->brandManagerError($user, $brand)) return $error;
 
-        if (!$user->is_active) {
-            return response()->json([
-                'msg' => 'Your account has been deactivated.'
-            ], 403);
-        }
-
-        if (!in_array($user->role, ['admin', 'seller'], true)) {
-            return response()->json([
-                'msg' => 'Unauthorized.'
-            ], 403);
-        }
-
-        $brand = Brands::find($id);
-
-        if (!$brand) {
-            return response()->json([
-                'msg' => 'Brand not found.'
-            ], 404);
-        }
-
-        $status = strtolower(
-            $brand->status ?? 'pending'
-        );
-
-        /*
-        * Seller may permanently delete only
-        * their own pending/rejected requests.
-        */
-        if ($user->role === 'seller') {
-
-            if ((int) $brand->seller_id !== (int) $user->user_id) {
-                return response()->json([
-                    'msg' => 'Unauthorized. You can only delete your own Brand requests.'
-                ], 403);
+            if (DB::table('products')->where('brand_id', $brand->brand_id)->lockForUpdate()->first(['product_id'])) {
+                return response()->json(['msg' => 'This Brand is used by products and cannot be permanently deleted. Deactivate the Brand instead.'], 409);
+            }
+            if (DB::table('product_edit_requests')->where('brand_id', $brand->brand_id)->lockForUpdate()->first(['id'])) {
+                return response()->json(['msg' => 'This Brand is referenced by product edit history and cannot be permanently deleted.'], 409);
             }
 
-            if ($status === 'approved') {
-                return response()->json([
-                    'msg' => 'Approved Brands are global and cannot be permanently deleted by Sellers.'
-                ], 403);
+            if (!$brand->delete()) {
+                throw new \RuntimeException('Brand deletion failed.');
             }
-
-            if (!in_array(
-                $status,
-                ['pending', 'rejected'],
-                true
-            )) {
-                return response()->json([
-                    'msg' => 'This Brand cannot be permanently deleted.'
-                ], 422);
-            }
-        }
-
-        /*
-        * Never permanently delete a Brand
-        * that is already referenced by a Product.
-        */
-        $isUsedByProducts = DB::table('products')
-            ->where('brand_id', $brand->brand_id)
-            ->exists();
-
-        if ($isUsedByProducts) {
-            return response()->json([
-                'msg' => 'This Brand is being used by existing products and cannot be permanently deleted. Deactivate the Brand instead.'
-            ], 409);
-        }
-
-        /*
-        * Remove Brand image when the database
-        * record can safely be deleted.
-        */
-        if ($brand->image) {
-
-            $imagePath = public_path(
-                'FrontEnd/assets/img/brand/' .
-                $brand->image
-            );
-
-            if (File::exists($imagePath)) {
-                File::delete($imagePath);
-            }
-        }
-
-        $brand->delete();
-
-        return response()->json([
-            'msg' => 'Brand was successfully deleted.'
-        ], 200);
+            // Keep the image: filenames can be shared or concurrently reused.
+            return response()->json(['msg' => 'Brand was successfully deleted.'], 200);
+        }, 3);
     }
 }

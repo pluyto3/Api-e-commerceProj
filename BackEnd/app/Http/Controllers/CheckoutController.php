@@ -7,6 +7,7 @@ use App\Models\CheckoutSellerOrder;
 use App\Models\Checkout;
 use App\Models\CheckoutItem;
 use App\Models\Product;
+use App\Models\Brands;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -491,15 +492,35 @@ class CheckoutController extends Controller
             }
 
             $productIds = $cartItems->pluck('product_id')->unique()->values();
+            // Discover Brand IDs, lock Brands first, then revalidate locked products.
+            $candidateBrands = Product::whereIn('product_id', $productIds)
+                ->pluck('brand_id', 'product_id');
+            $brandIds = $candidateBrands->values()->unique()->sort()->values();
+            $lockedBrands = collect();
+            foreach ($brandIds as $brandId) {
+                $brand = Brands::where('brand_id', $brandId)->lockForUpdate()->first();
+                if (!$brand) {
+                    throw ValidationException::withMessages(['item_ids' => 'A Brand is unavailable. Refresh your cart.']);
+                }
+                $lockedBrands->put($brandId, $brand);
+            }
             $products = Product::with([
                     'seller',
-                    'brand',
                     'category'
                 ])
                 ->whereIn('product_id', $productIds)
+                ->orderBy('product_id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('product_id');
+
+            foreach ($products as $product) {
+                if ((string) $candidateBrands->get($product->product_id) !== (string) $product->brand_id ||
+                    !$lockedBrands->has($product->brand_id)) {
+                    throw ValidationException::withMessages(['item_ids' => 'A product changed. Refresh your cart and try again.']);
+                }
+                $product->setRelation('brand', $lockedBrands->get($product->brand_id));
+            }
 
             $this->ensureCheckoutItemsCanBePurchased($cartItems, $products, $user);
 
