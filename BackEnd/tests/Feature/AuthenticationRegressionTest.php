@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\AccountName;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
@@ -63,12 +64,32 @@ class AuthenticationRegressionTest extends TestCase
             $database->rollBack();
             $database->disconnect();
         });
+        $this->assertTrue($database->getSchemaBuilder()->hasColumns('users', AccountName::COMPONENTS));
         $this->user = User::create([
             'username' => 'synthetic_auth_user', 'email' => 'synthetic@example.test',
             'phone_number' => '000000001', 'fullname' => 'Synthetic Account', 'role' => 'user',
             'password' => Hash::make('synthetic-password-0'), 'token' => 'synthetic-auth-token',
             'email_verified_at' => now(), 'is_active' => true,
         ]);
+    }
+
+    private function profileFields(): array
+    {
+        return $this->user->only(['username', 'phone_number']);
+    }
+
+    private function registrationFields(): array
+    {
+        return [
+            'username' => 'synthetic_named', 'email' => 'named@example.invalid',
+            'phone_number' => '00000000991', 'role' => 'seller',
+            'password' => 'synthetic-password-1', 'password_confirmation' => 'synthetic-password-1',
+        ];
+    }
+
+    private function nameFields(): array
+    {
+        return ['first_name' => 'Ana María', 'middle_name' => '李', 'last_name' => "O'Neill de la Cruz"];
     }
 
     private function issueReset(?int $ageMinutes = 0): string
@@ -158,7 +179,7 @@ class AuthenticationRegressionTest extends TestCase
 
     public function test_profile_validation_and_ordinary_edits(): void
     {
-        $base = ['username' => 'synthetic_auth_user', 'phone_number' => '000000001', 'fullname' => 'Updated Name'];
+        $base = $this->profileFields() + ['first_name' => 'Updated', 'last_name' => 'Name'];
         $this->withToken('synthetic-auth-token')->putJson('/api/account/profile', $base + [
             'current_password' => 'synthetic-password-0', 'password' => 'short', 'password_confirmation' => 'short',
         ])->assertStatus(422)->assertJsonValidationErrors('password');
@@ -171,6 +192,192 @@ class AuthenticationRegressionTest extends TestCase
         $this->assertSame('Synthetic Account', $this->user->fresh()->fullname);
         $this->withToken('synthetic-auth-token')->putJson('/api/account/profile', $base)->assertOk();
         $this->assertSame('Updated Name', $this->user->fresh()->fullname);
+    }
+
+    public function test_structured_registration_persists_compounds_and_returns_only_combined_name(): void
+    {
+        Mail::shouldReceive('html')->once()->andReturnNull();
+        $names = $this->nameFields();
+        $fullname = implode(' ', $names);
+        $response = $this->postJson('/api/register', $this->registrationFields() + [
+            'first_name' => '  Ana María ', 'middle_name' => ' 李 ', 'last_name' => " O'Neill de la Cruz ",
+        ])->assertCreated()->assertJsonPath('user.fullname', $fullname)
+            ->assertJsonPath('verification_email_sent', true);
+        foreach (AccountName::COMPONENTS as $key) {
+            $response->assertJsonMissingPath('user.'.$key);
+        }
+        $this->assertDatabaseHas('users', $names + [
+            'username' => 'synthetic_named', 'fullname' => $fullname, 'email_verified_at' => null,
+        ]);
+    }
+
+    public function test_structured_registration_validates_both_required_fields_and_unicode_length(): void
+    {
+        Mail::shouldReceive('html')->once()->andReturnNull();
+        $base = $this->registrationFields();
+        $this->postJson('/api/register', $base + ['first_name' => ' ', 'last_name' => null])
+            ->assertStatus(422)->assertJsonValidationErrors(['first_name', 'last_name']);
+        $this->postJson('/api/register', $base + ['last_name' => 'X', 'fullname' => 'Legacy'])
+            ->assertStatus(422)->assertJsonValidationErrors('first_name');
+        $this->postJson('/api/register', $base + $this->nameFields() + ['fullname' => 'Wrong'])
+            ->assertStatus(422)->assertJsonValidationErrors('fullname');
+        $first = str_repeat('𐐀', 253);
+        $this->postJson('/api/register', $base + ['first_name' => $first.'李', 'last_name' => 'X'])
+            ->assertStatus(422)->assertJsonValidationErrors('fullname');
+        $this->assertDatabaseMissing('users', ['username' => 'synthetic_named']);
+        $this->postJson('/api/register', $base + ['first_name' => $first, 'last_name' => 'X'])
+            ->assertCreated()->assertJsonPath('user.fullname', $first.' X');
+        $this->assertDatabaseHas('users', ['username' => 'synthetic_named', 'middle_name' => null]);
+    }
+
+    public function test_legacy_name_is_untouched_until_confirmation_and_components_round_trip(): void
+    {
+        $legacy = "  Ana María  李 O'Neill de la Cruz  ";
+        $this->user->update(['fullname' => $legacy]);
+        $this->withToken($this->user->token);
+        $path = '/api/account/profile';
+        $base = $this->profileFields();
+        foreach ([[], ['fullname' => trim($legacy)], ['editFullname' => $legacy]] as $input) {
+            $this->putJson($path, $base + $input)->assertOk()->assertJsonPath('user.fullname', $legacy);
+            $this->assertSame($legacy, $this->user->fresh()->fullname);
+            $this->assertNull($this->user->fresh()->first_name);
+        }
+        $names = $this->nameFields();
+        $this->putJson($path, $base + $names)->assertOk()
+            ->assertJsonPath('user.fullname', implode(' ', $names))->assertJson(['user' => $names]);
+        $this->getJson('/api/getAccount_username/'.$this->user->username)->assertOk()->assertJson($names);
+        $this->assertSame($names, $this->user->fresh()->only(AccountName::COMPONENTS));
+
+        $this->putJson($path, $base + ['first_name' => 'Ana', 'last_name' => 'Cruz'])
+            ->assertOk()->assertJsonPath('user.fullname', 'Ana 李 Cruz');
+        $this->assertSame('李', $this->user->fresh()->middle_name);
+        foreach (['', null] as $clear) {
+            $this->putJson($path, $base + $names)->assertOk();
+            $this->putJson($path, $base + ['first_name' => 'Ana', 'middle_name' => $clear, 'last_name' => 'Cruz'])
+                ->assertOk()->assertJsonPath('user.fullname', 'Ana Cruz');
+            $this->assertNull($this->user->fresh()->middle_name);
+        }
+    }
+
+    public function test_single_word_legacy_name_allows_password_change_without_confirmation(): void
+    {
+        $this->user->update(['fullname' => ' Mononym ']);
+        $this->withToken($this->user->token)->putJson('/api/account/profile', $this->profileFields() + [
+            'current_password' => 'synthetic-password-0',
+            'password' => 'synthetic-password-1', 'password_confirmation' => 'synthetic-password-1',
+        ])->assertOk();
+        $saved = $this->user->fresh();
+        $this->assertSame(' Mononym ', $saved->fullname);
+        $this->assertNull($saved->first_name);
+        $this->assertTrue(Hash::check('synthetic-password-1', $saved->password));
+        $this->assertSame(1, DB::table('password_histories')->count());
+    }
+
+    public function test_rejected_password_history_cannot_commit_an_accompanying_name_edit(): void
+    {
+        $this->profile('synthetic-password-0', 'synthetic-password-1')->assertOk();
+        $before = $this->user->fresh()->getAttributes();
+        $history = DB::table('password_histories')->pluck('password_hash', 'id')->all();
+        $this->assertCount(1, $history);
+        $this->withToken($this->user->token)->putJson('/api/account/profile',
+            $this->profileFields() + $this->nameFields() + [
+                'current_password' => 'synthetic-password-1',
+                'password' => 'synthetic-password-0', 'password_confirmation' => 'synthetic-password-0',
+            ])->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->assertSame($before, $this->user->fresh()->getAttributes());
+        $this->assertSame($history, DB::table('password_histories')->pluck('password_hash', 'id')->all());
+    }
+
+    public function test_invalid_or_stale_names_cannot_change_any_profile_or_password_history(): void
+    {
+        $this->withToken($this->user->token);
+        $path = '/api/account/profile';
+        $original = $this->user->fullname;
+        $this->putJson($path, $this->profileFields() + ['fullname' => 'Changed Only'])
+            ->assertStatus(422)->assertJsonValidationErrors('fullname');
+        $this->putJson($path, $this->profileFields() + $this->nameFields())->assertOk();
+        $current = $this->user->fresh();
+        $this->putJson($path, $this->profileFields() + ['fullname' => $current->fullname])->assertOk();
+        $before = $this->user->fresh()->getAttributes();
+        foreach ([
+            [['first_name' => 'Only'], 'last_name'],
+            [['middle_name' => null], 'first_name'],
+            [['middle_name' => []] + $this->nameFields(), 'middle_name'],
+            [['fullname' => $original], 'fullname'],
+            [['editFullname' => $original], 'editFullname'],
+            [['fullname' => $original] + $this->nameFields(), 'fullname'],
+            [['first_name' => str_repeat('李', 253), 'last_name' => 'X'], 'fullname'],
+        ] as [$invalid, $field]) {
+            $this->putJson($path, $invalid + [
+                'username' => 'synthetic_changed', 'phone_number' => $this->user->phone_number,
+                'current_password' => 'synthetic-password-0',
+                'password' => 'synthetic-password-1', 'password_confirmation' => 'synthetic-password-1',
+            ])->assertStatus(422)->assertJsonValidationErrors($field);
+            $this->assertSame($before, $this->user->fresh()->getAttributes());
+            $this->assertSame(0, DB::table('password_histories')->count());
+        }
+    }
+
+    public function test_admin_creation_editing_and_component_disclosure_are_scoped(): void
+    {
+        $this->withToken($this->user->token);
+        $create = '/api/admin/create-account';
+        $input = $this->registrationFields() + $this->nameFields();
+        $this->postJson($create, $input)->assertForbidden();
+        $this->putJson('/api/updateAccount/'.$this->user->user_id, $this->nameFields())->assertForbidden();
+        $this->user->update(['role' => 'admin']);
+        $this->postJson($create, $input)->assertCreated()->assertJsonPath('user.fullname', implode(' ', $this->nameFields()));
+        $seller = User::where('username', $input['username'])->firstOrFail();
+        $this->assertNotNull($seller->email_verified_at);
+        $this->assertSame($this->nameFields(), $seller->only(AccountName::COMPONENTS));
+        $id = $seller->getKey();
+        $this->getJson('/api/getAccount_id/'.$id)->assertOk()->assertJson($this->nameFields());
+        $lookup = $this->getJson('/api/getAccount_username/'.$seller->username)->assertOk()
+            ->assertJsonPath('fullname', $seller->fullname);
+        $summary = $this->getJson('/api/accountsSummary')->assertOk()
+            ->assertJsonPath('sellers.0.fullname', $seller->fullname);
+        foreach (AccountName::COMPONENTS as $key) {
+            $this->assertArrayNotHasKey($key, $seller->toArray());
+            $lookup->assertJsonMissingPath($key);
+            $summary->assertJsonMissingPath('sellers.0.'.$key);
+        }
+        $path = '/api/updateAccount/'.$id;
+        $this->putJson($path, ['editFullname' => $seller->fullname])->assertOk();
+        $this->putJson($path, ['editRole' => 'seller'])->assertOk();
+        $this->assertSame($this->nameFields(), $seller->fresh()->only(AccountName::COMPONENTS));
+        $this->putJson($path, ['first_name' => 'New', 'last_name' => 'Family'])
+            ->assertOk()->assertJsonPath('user.fullname', 'New 李 Family');
+        $this->putJson($path, ['editFullname' => $seller->fullname, 'editRole' => 'admin'])
+            ->assertStatus(422)->assertJsonValidationErrors('editFullname');
+        $this->putJson($path, ['first_name' => 'Only', 'editRole' => 'admin'])
+            ->assertStatus(422)->assertJsonValidationErrors('last_name');
+        $this->assertSame('seller', $seller->fresh()->role);
+        $this->assertSame('New 李 Family', $seller->fresh()->fullname);
+        $this->withHeader('Accept', 'application/json')->post($path, [
+            '_method' => 'PUT', 'first_name' => 'New', 'middle_name' => '', 'last_name' => 'Family',
+        ])->assertOk()->assertJsonPath('user.fullname', 'New Family');
+        $this->assertNull($seller->fresh()->middle_name);
+    }
+
+    public function test_legacy_admin_creation_and_confirmation_keep_seller_lookup_compatible(): void
+    {
+        $this->user->update(['role' => 'admin']);
+        $this->withToken($this->user->token)
+            ->postJson('/api/admin/create-account', $this->registrationFields() + ['fullname' => 'Ana Cruz'])
+            ->assertCreated()->assertJsonPath('user.fullname', 'Ana Cruz');
+        $seller = User::where('username', 'synthetic_named')->firstOrFail();
+        $this->assertNull($seller->first_name);
+        $this->putJson('/api/updateAccount/'.$seller->getKey(), [
+            'first_name' => 'Ana', 'last_name' => 'Cruz', 'editFullname' => 'Ana Cruz',
+        ])->assertOk()->assertJsonPath('user.first_name', 'Ana')->assertJsonPath('user.last_name', 'Cruz');
+        $this->user->update(['role' => 'user']);
+        $this->getJson('/api/getAccount_username/'.$seller->username)->assertOk()
+            ->assertJsonPath('fullname', 'Ana Cruz')->assertJsonMissingPath('first_name')
+            ->assertJsonMissingPath('middle_name')->assertJsonMissingPath('last_name');
+        $this->getJson('/api/getAccount_id/'.$seller->getKey())->assertStatus(400);
+        $this->withToken('invalid-synthetic-session')->putJson('/api/account/profile',
+            $this->profileFields() + $this->nameFields())->assertUnauthorized();
+        $this->assertSame('Synthetic Account', $this->user->fresh()->fullname);
     }
 
     public function test_reset_mail_failure_clears_only_its_own_token(): void
@@ -202,6 +409,9 @@ class AuthenticationRegressionTest extends TestCase
             'fullname' => 'Synthetic New', 'role' => 'user', 'password' => 'synthetic-password-1',
             'password_confirmation' => 'synthetic-password-1',
         ])->assertCreated()->assertJsonPath('verification_email_sent', false);
-        $this->assertDatabaseHas('users', ['username' => 'synthetic_new']);
+        $this->assertDatabaseHas('users', [
+            'username' => 'synthetic_new', 'fullname' => 'Synthetic New',
+            'first_name' => null, 'middle_name' => null, 'last_name' => null,
+        ]);
     }
 }

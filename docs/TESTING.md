@@ -1,5 +1,146 @@
 # Hanz-Go testing and evidence
 
+## New Home PC structured names and admin UI checkpoint - 2026-12-27
+
+**Provenance and scope.** ChatGPT reviewed the owner-supplied local PowerShell outputs and browser screenshots for PROFILE-NAME-002 and ADMIN-ACCOUNT-UI-001. These observations include owner-reported test actions and read-only database results, not independently reproduced live tests. The owner accepted the admin desktop design and authorized moving to documentation/Git review. Branch/revision at the prior source review: `fix/auth-ui-main-20261118` / `9275a05` (current checkout still to be verified before commit). The environment was the New Home PC Windows/XAMPP development installation, standalone PHP 8.3.38, Laravel 10.50.2, local MariaDB 10.11.19 (versions reported in earlier setup and preflight). No HTTP status codes were captured for these new browser scenarios. Private contact details, credentials, tokens, verification links and account-specific values are omitted from this record.
+
+### PROFILE-NAME-002 targeted migration
+
+| Evidence | Result / limit |
+|---|---|
+| `php artisan tinker --execute="dump(config('app.env'), config('database.connections.mysql.host'), DB::select('SELECT DATABASE() AS database_name'));"` | Owner output: `local`, `127.0.0.1`, actual `ecommerce`. |
+| `php artisan migrate:status` (before migration) | 49 migrations Ran; only the new name-component migration Pending. |
+| `php artisan migrate --env=local --database=mysql --path=database/migrations/2026_12_26_000001_add_name_components_to_users_table.php --no-interaction` | Owner output: INFO Running migrations; specified migration DONE, 35 ms. |
+| `php artisan tinker --execute="dump(Schema::hasColumn('users', 'first_name'), Schema::hasColumn('users', 'middle_name'), Schema::hasColumn('users', 'last_name'), Schema::hasColumn('users', 'fullname'));"` | Four `true` results; new components and original combined column exist. |
+| Backup and isolation decision | Owner reported an existing backup and elected to proceed directly with the known local development database. Earlier search found only a Dec 22 export; fresh backup, restore verification and isolated test migration were not completed. |
+| Post-migration limits | Migration ledger batch, aggregate user/table counts and preservation of every record were not verified after execution. No automatic backfill is present in the reviewed migration source. |
+
+### PROFILE-NAME-002 manual local scenarios
+
+| Case | Result | Owner evidence / limitation |
+|---|---|---|
+| T01 | PASS | Legacy account initially suggested last-word split. Owner corrected and confirmed components; post-update profile showed separate first, middle and last names and no Confirm Name checkbox. Read-only Tinker showed exact components and consistent combined full name. |
+| T02 | PASS | Optional middle name cleared; refreshed profile showed an empty field and Tinker returned NULL, with first/last retained and no extra space in `fullname`. |
+| T03-A | PASS (browser validation) | Blank first name displayed “Please enter a first name.” with invalid field styling. Backend-specific rejection was not independently tested. |
+| T03-B | PASS (browser validation) | Blank last name displayed “Please enter a last name.” with invalid field styling. Backend-specific rejection was not independently tested. |
+| T04 | PASS (name check; owner-reported sequence) | Tinker showed unchanged first, null middle, last and combined name. No screenshot/status or database comparison for the phone update itself or restoration was supplied. |
+| T05 | PASS (registration/storage/profile) | Successful registration modal; Tinker showed compound first and surname, middle and matching combined name. Subsequent profile screenshot showed exact components with no Confirm Name checkbox. Email delivery, verification link response and verification timestamp/status were not captured here. |
+| T06 | PASS | Admin Add form and accounts table screenshots; new customer created without middle name. Tinker showed NULL middle and correct compound first/surname/combined value. |
+| T07 | PASS | Tinker showed saved middle name and matching combined name after admin edit; reopened Edit Account screenshot showed all three values correctly and Customer role. |
+
+All eight planned scenarios were recorded as passed within the explicitly stated evidence limits. For T01, T02, T04 and T07 the owner used read-only Tinker queries selecting only `first_name`, `middle_name`, `last_name`, `fullname` for the relevant test user ID. T05/T06 used equivalent username-filtered queries after creation. Unlike the offline mocks, the supplied outputs show observed test-record persistence, but do not establish general authorization, concurrency or integrity of every row. No precise HTTP status is assigned to these outcomes.
+
+### ADMIN-ACCOUNT-UI-001 front-end refinement
+
+**Verified in source / review workspace.** A separate follow-up patch based on the reviewed PROFILE-NAME-002 state adds the scoped admin-modal stylesheet, restructures only Add/Edit markup, retains names, IDs, form constraints and legacy confirmation, and reuses the shared password visibility script. A small admin handler re-masks revealed passwords when the Add modal closes. The existing Admin create/update handlers and API payload logic were otherwise unchanged. ChatGPT's isolated review verified clean patch application, HTML control/constraint/label/error associations, `node --check FrontEnd/assets/js/manageAcc.js`, `node --test FrontEnd/tests/manage-accounts-name.test.cjs` (8 passed, 0 failed), and `git diff --check`. The headless Chromium attempt could not launch a usable executable; no automated visual measurements for the new admin UI were produced.
+
+**Owner-supplied Windows PowerShell evidence after applying the patch:**
+
+| Command / review | Result |
+|---|---|
+| `git apply --check "$patch"` | No output, successful preflight reported by owner. |
+| `git apply "$patch"` | No error output reported; owner supplied subsequent tests and rendered forms. |
+| `git diff --check` | No output. |
+| `node --test FrontEnd/tests/manage-accounts-name.test.cjs` | 8 tests, 8 passed, 0 failed, 0 skipped, 137.3355 ms. |
+| Desktop Add/Edit screenshots | PASS for displayed layout: account grid, three name fields, password controls in Add only, visible footer actions, legacy confirmation in Edit. Owner explicitly accepted retaining this design. |
+
+The eight admin offline tests consist of the six earlier behavior scenarios and two new UI-focused tests (scoped layout/control preservation and re-masking on close). They are mock/markup checks, not eight real API calls. The earlier 37-test Phase 2 report below applies to its earlier revision. On December 27, 2026, the owner supplied a final complete offline rerun after the UI refinement: 39 passed, 0 failed, 0 skipped, duration 399.0865 ms. Authentication: 8/8; profile and image: 23/23; admin accounts: 8/8. Category-request scenarios and git diff --check also passed. Do not add the desktop screenshot observations to the count of automated tests.
+
+**Pending after acceptance.** UI-01: manually toggle both passwords independently and verify masking when closed/reopened; UI-02: perform a real create/edit submission after the UI refinement; UI-03: verify both dialogs at 390px and short-height viewports, vertical scrolling, reachable buttons and no horizontal overflow. Long validation messages and keyboard/focus/autofill/assistive-technology behavior also remain unverified. Prior successful Admin create/edit browser evidence applies to the pre-refinement form. The 17 isolated database-dependent backend tests prepared in Phase 2, isolated migration/backup restoration, direct API validation/authorization, actual concurrent edit behavior and other affected integration paths remain pending. Do not execute the suite against the owner’s existing `ecommerce` data.
+
+**Documentation-only preparation.** This entry and the corresponding handoff are additions to the reviewed Phase 2 documentation. The application tests and database operations above are historical evidence and were not repeated by this documentation task. The local commit, push, final branch/diff verification, and any merge or deployment remain unverified. No screenshot, backup, token, credential, email address, phone number or private record should be committed. Earlier evidence and findings below retain their scope.
+
+## PROFILE-NAME-002 Phase 2 offline checks
+
+**Verified locally, 2026-12-26.** Codex checked the owner-approved Option 2 source on `fix/auth-ui-main-20261118` at `9275a05` in Windows PowerShell 5.1, PHP 8.3.38 and Node v24.24.0. The [17 changed paths](HANDOFF.md#phase-2-changed-paths) include the uncommitted PROFILE-NAME-001 work. The migration file is pending and was linted only.
+
+### Phase 2 commands and results
+
+Commands ran from the repository root. The following final checks exited 0.
+
+| Command | Result |
+|---|---|
+| `php -l BackEnd/app/Models/User.php` | PASS |
+| `php -l BackEnd/app/Services/AccountName.php` | PASS |
+| `php -l BackEnd/app/Http/Controllers/AuthController.php` | PASS |
+| `php -l BackEnd/database/migrations/2026_12_26_000001_add_name_components_to_users_table.php` | PASS |
+| `php -l BackEnd/database/seeders/DatabaseSeeder.php` | PASS |
+| `php -l BackEnd/tests/Feature/AuthenticationRegressionTest.php` | PASS, syntax only |
+| `node --check FrontEnd/assets/js/account.js` | PASS |
+| `node --check FrontEnd/assets/js/registration.js` | PASS |
+| `node --check FrontEnd/assets/js/manageAcc.js` | PASS |
+| `node --check FrontEnd/assets/js/password-toggle.js` | PASS |
+| `node --check FrontEnd/assets/js/resetPasswrd.js` | PASS |
+| `node --check FrontEnd/assets/js/category-requests.js` | PASS |
+| `node --check FrontEnd/tests/auth-regression.test.cjs` | PASS |
+| `node --check FrontEnd/tests/profile-image-upload.test.cjs` | PASS |
+| `node --check FrontEnd/tests/manage-accounts-name.test.cjs` | PASS |
+| `node --check FrontEnd/tests/category-requests.test.cjs` | PASS |
+| `node --test FrontEnd/tests/auth-regression.test.cjs FrontEnd/tests/profile-image-upload.test.cjs FrontEnd/tests/manage-accounts-name.test.cjs` | 37 passed, 0 failed, 0 skipped (8 auth, 23 profile/picture, 6 admin) |
+| `node FrontEnd/tests/category-requests.test.cjs` | PASS, offline category request script and markup scenarios |
+| `php -d display_errors=0 -d log_errors=0` with a synthetic script on stdin | 31 name service and model serialization checks passed |
+| `node --check <temporary-directory>\layout.cjs` and `node <temporary-directory>\layout.cjs` | PASS, 15 browser combinations |
+| `git diff --check` | PASS, no output |
+
+**Git and scope checks.** `git diff --stat` covers 14 tracked modifications. `git status -sb` also lists the three new files. `git log -1 --oneline` returned `9275a05` and `git stash list` was empty. A separate `node -` check verified all 17 paths against the handoff, whitespace in new files, the empty index diff, preservation of all prior handoff and testing entries, and changes confined to the six intended controller methods. The temporary browser fixture and profile were removed.
+
+**Frontend coverage.** The offline suites exercise the actual scripts with DOM and request doubles. They check trimmed component payloads, optional middle, Unicode limits, error links, legacy suggestions, confirmation, undo, single-word accounts, authoritative responses, role-only edits, multipart omission and clearing, delayed admin responses, the single listing column, verification feedback, password controls and picture uploads. The profile order and absence of the removed explanation are asserted.
+
+**PHP coverage.** The stdin fixture loaded Composer classes and unsaved synthetic users without booting Laravel or connecting to a database. It checked component composition, punctuation, internal spaces, Unicode and invalid encoding, 255/256 boundaries, null/empty/omitted middle names, matching and stale legacy aliases, partial requests, conflicts, 422 error keys and hidden/explicit serialization. These checks do not exercise HTTP routing, authorization or persistence.
+
+**Browser coverage.** A temporary fixture ran Chrome 159.0.8154.113 outside the Windows process sandbox with a separate profile, blocked host resolution and background networking disabled. Local form markup, styles, jQuery and handlers used synthetic cookies and mocked AJAX. Registration, profile and both admin forms passed at 320, 375, 600, 768 and 1440px. Checks included field fit, error associations, legacy confirmation, native multipart submissions, response reloads, omission after browser single-line input normalization and profile password toggles. The existing 4px profile button overhang at 320 and 375px remained inside the viewport. Admin form handlers ran without unrelated dashboard initialization.
+
+**Review findings.** The same-session second pass checked the four writers, locked comparisons before password changes, exact session checks for component access, default serialization, unchanged seller lookups and seeder behavior. Form snapshots use the actual input values to avoid treating browser normalization as an edit. The new fields remain hidden on other-account username lookups. Existing authorization for the older lookup response was not broadened. Concurrent structured edits can still supersede each other.
+
+**Not executed.** No migration, seeder, database-dependent PHPUnit, live API, actual delivery, upload persistence or deployment ran. The prepared feature suite requires its separately authorized isolated database with the new columns and empty transactional tables. It covers registration and confirmation round trips, role and serialization boundaries, stale combined values, failed name/password changes and history protection. Verify actual concurrent writers, migration preservation, checkout recipients, historical orders, contact and address integration in an approved environment. Full-page accessibility, autofill and owner acceptance remain pending. Dropping the columns during rollback would discard confirmed boundaries.
+
+## PROFILE-NAME-001 refinement checks - 2026-12-26
+
+**Verified in code.** The markup test now checks that the first five profile controls are Username, First Name, Middle Name (optional), Last Name and Phone Number in that order. It rejects the old explanation and `profileNameHelp` references and checks the field-specific and shared error associations. Before the HTML change, the new order assertion failed as expected (19 passed, 1 failed).
+
+**Verified locally.** On `fix/auth-ui-main-20261118` at `9275a05`, Codex reran every command in the [December 25 offline regression table](#executed-offline-regressions) using Windows PowerShell 5.1 and Node v24.24.0. All exited 0 after the refinement. All eight `node --check` commands passed. Authentication passed 7/7 and profile and picture tests passed 20/20 with no skips. The category-request script reported PASS. `git diff --check` produced no output, including after the documentation updates.
+
+**Responsive checks.** A temporary `node layout.cjs` fixture ran Chrome 159.0.8154.113 with `--headless --virtual-time-budget=2500 --dump-dom`, a separate profile, blocked host resolution and synthetic cookies and AJAX. Chrome's GPU process failed in the Windows sandbox. The offline rerun outside that sandbox compared the profile panel at HEAD, before refinement and after refinement. It used local Bootstrap and profile styles, with jQuery and the existing `account.js` for interactions.
+
+An initial check assumed the form would always get shorter. A second comparison used the old single-column row order. After correcting both fixture assumptions, the measured row heights, field order, grid widths and 16px gaps passed at 320, 375, 600, 768 and 1440px. At 768px, Phone Number and Role each occupy a separate row, adding 25px overall. The form was shorter at the other widths. The existing Update Account button extends 4px past the grid at 320 and 375px and stays within the viewport in all three versions.
+
+At every width, the name controls and a long simulated 422 error fit the grid. The browser checks passed for a phone-only edit preserving the saved name, required first and last names after editing, the combined `fullname` payload, the 255/256 limit, error clearing and the three password toggles.
+
+**Not verified.** Full-page visual acceptance, assistive technology and live integrations remain untested. No real API or database was used.
+
+## PROFILE-NAME-001 offline profile checks - 2026-12-25
+
+**Verified locally.** Codex tested the uncommitted Option 1 changes on `fix/auth-ui-main-20261118` at `9275a05` in Windows PowerShell 5.1 with Node v24.24.0. All records and responses were synthetic.
+
+**Verified in code.** The profile uses the existing responsive grid and registration's name validation rules. It suggests the final word as Last Name and the preceding words as First Name. A single word stays in First Name. Middle Name starts empty. The form compares all three values with this suggestion at submit time. Unchanged or restored values send the original `fullname` exactly, including whitespace. This avoids unconditional HTML requirements that would block unrelated edits. For changes, the handler trims each component, requires first and last names, joins nonempty parts with one space and checks the combined length in Unicode code points. The only name key in the JSON for `PUT /api/account/profile` is still `fullname`.
+
+### Executed offline regressions
+
+| Command | Result |
+|---|---|
+| `node --check FrontEnd/assets/js/account.js` | PASS |
+| `node --check FrontEnd/assets/js/category-requests.js` | PASS |
+| `node --check FrontEnd/assets/js/registration.js` | PASS |
+| `node --check FrontEnd/assets/js/password-toggle.js` | PASS |
+| `node --check FrontEnd/assets/js/resetPasswrd.js` | PASS |
+| `node --check FrontEnd/tests/auth-regression.test.cjs` | PASS |
+| `node --check FrontEnd/tests/profile-image-upload.test.cjs` | PASS |
+| `node --check FrontEnd/tests/category-requests.test.cjs` | PASS |
+| `node --test FrontEnd/tests/auth-regression.test.cjs` | 7 passed, 0 failed, 0 skipped |
+| `node FrontEnd/tests/profile-image-upload.test.cjs` | 20 passed, 0 failed, 0 skipped |
+| `node FrontEnd/tests/category-requests.test.cjs` | `PASS: offline category request script and markup scenarios` |
+| `git diff --check` | PASS, including documentation |
+
+All commands above exited 0. The syntax and diff checks produced no output. The profile suite exercises the actual load and submit handlers with DOM and AJAX mocks. Cases cover single-word and ambiguous names, whitespace, edit reversal, optional middle names, blank required parts, compound names, punctuation, supplementary Unicode, 255/256 boundaries including separators, exact request keys, and shared HTTP 422 feedback and retry. It also checks username and phone validation, read-only email and disabled role markup, password checks and history rejection feedback, and picture uploads independent of name validity.
+
+### Offline browser comparison
+
+**Verified locally.** A temporary PowerShell and Node fixture (`node -` with a temporary directory argument) launched Chrome 159.0.8154.113 with `--headless --virtual-time-budget=2500 --dump-dom`, a fresh profile, background networking disabled and host resolution blocked. It embedded the local account markup, Bootstrap and profile styles, jQuery and `account.js`, replacing cookies and AJAX with synthetic data and omitting other scripts and external resources. Native form submission allowed a phone change with a single-word name and rejected a missing last name after an edit. Corrected submission, simulated 422 feedback, 256 rejection, 255 acceptance, error clearing and all three password visibility toggles passed.
+
+The first strict grid check failed at 320px. Measurements against `9275a05` identified the same existing 4px Update Account button overhang at 320 and 375px, within the viewport. The final comparison passed at 320, 375, 600, 768 and 1440px. The new controls, help and long unbroken error text fit the grid at each width. The button and CSS are unchanged. The temporary fixture and browser profile were removed.
+
+**Limitations and unverified behavior.** The single `fullname` column cannot reliably recover middle names or compound surname boundaries after reload. Exact preservation refers to the outgoing payload. Laravel still applies string trimming and requires a nonblank string of at most 255 characters, so it may trim or reject an invalid legacy value. No real API, database, migration, email, password history enforcement or persisted upload was exercised. Browser measurements cover the isolated form. Full-page visual acceptance, actual autofill and assistive technology behavior remain unverified.
+
 ## New Home PC authentication checkpoint - 2026-12-24
 
 **Owner-reported results.** All nine manual browser scenarios passed, one after an SSL configuration fix. The separate final database cleanup check also passed. For the December 24, 2026 checkpoint (Philippine time), the owner supplied a summary of PowerShell output and browser screenshots reviewed by ChatGPT. Codex did not inspect the original captures, rerun these tests or independently verify the running revision, API target or database isolation.

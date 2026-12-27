@@ -105,7 +105,8 @@
             <label for="middle_name">Middle Name (optional)</label>
             <input type="text" id="middle_name" name="middle_name"
               class="form-control" placeholder="Enter middle name"
-              autocomplete="additional-name" aria-describedby="fullnameError" />
+              autocomplete="additional-name" aria-describedby="middle_nameError fullnameError" />
+            <small class="text-danger error-message" id="middle_nameError"></small>
           </div>
 
           <div class="form-group">

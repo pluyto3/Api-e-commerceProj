@@ -67,19 +67,21 @@ test("registration requires nonblank first and last names", () => {
   assert.ok(ui.$("#last_nameError").textValue);
 });
 
-test("registration constructs the existing fullname payload with optional middle name", () => {
+test("registration sends separate trimmed components, with a nullable middle name", () => {
   for (const middle of ["", " \t ", "  María José  "]) {
     const ui = submitRegistration({ first_name: "  李 Anne-Marie  ", middle_name: middle,
       last_name: "  O'Neill de la Cruz  ", role: "seller" });
     assert.equal(ui.requests.length, 1);
     const data = JSON.parse(ui.requests[0].data);
-    assert.equal(data.fullname, `李 Anne-Marie${middle.trim() ? " María José" : ""} O'Neill de la Cruz`);
+    assert.equal(data.first_name, "李 Anne-Marie");
+    assert.equal(data.middle_name, middle.trim() || null);
+    assert.equal(data.last_name, "O'Neill de la Cruz");
     assert.equal(ui.requests[0].url, "http://127.0.0.1:8000/api/register");
     assert.equal(data.role, "seller");
     assert.equal(data.password_confirmation, "synthetic-value");
     assert.equal(data.password, "synthetic-value");
     assert.deepEqual(Object.keys(data).sort(), ["username", "email", "phone_number", "password",
-      "password_confirmation", "fullname", "role"].sort());
+      "password_confirmation", "first_name", "middle_name", "last_name", "role"].sort());
   }
 });
 
@@ -92,6 +94,15 @@ test("registration enforces the combined 255 Unicode-character limit including s
     assert.match(rejected.$("#fullnameError").textValue, /255/);
     const over = submitRegistration({ first_name: char.repeat(254), middle_name: "", last_name: "X" });
     assert.equal(over.requests.length, 0);
+  }
+});
+
+test("registration associates each component error with its input", () => {
+  for (const field of ["first_name", "middle_name", "last_name"]) {
+    const ui = submitRegistration();
+    ui.requests[0].error({ status: 422, responseJSON: { errors: { [field]: ["Invalid component."] } } });
+    assert.equal(ui.$(`#${field}Error`).textValue, "Invalid component.");
+    assert.ok(ui.$(`#${field}`).classes.has("is-invalid"));
   }
 });
 
@@ -116,6 +127,8 @@ test("registration markup preserves native validation, autocomplete and password
     assert.ok(input.includes(`autocomplete="${autocomplete}"`));
     assert.equal(/\brequired\b/.test(input), required);
     assert.ok(input.includes("fullnameError"));
+    assert.ok(input.includes(`${id}Error`));
+    assert.ok(html.includes(`id="${id}Error"`));
     assert.ok(html.includes(`for="${id}"`));
   }
   assert.doesNotMatch(html, /id="fullname"/);

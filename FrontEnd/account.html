@@ -372,6 +372,72 @@
                           </small>
                         </div>
                       </div>
+                      <!-- Profile name -->
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="first_name" class="font-weight-bold"
+                            >First Name</label
+                          >
+                          <input
+                            type="text"
+                            class="form-control"
+                            id="first_name"
+                            name="first_name"
+                            placeholder="Enter first name"
+                            autocomplete="given-name"
+                            aria-describedby="first_nameError fullnameError" />
+                          <small
+                            class="text-danger error-message"
+                            id="first_nameError"
+                            role="alert"></small>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="middle_name" class="font-weight-bold"
+                            >Middle Name (optional)</label
+                          >
+                          <input
+                            type="text"
+                            class="form-control"
+                            id="middle_name"
+                            name="middle_name"
+                            placeholder="Enter middle name"
+                            autocomplete="additional-name"
+                            aria-describedby="middle_nameError fullnameError" />
+                          <small
+                            class="text-danger error-message"
+                            id="middle_nameError"
+                            role="alert"></small>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="last_name" class="font-weight-bold"
+                            >Last Name</label
+                          >
+                          <input
+                            type="text"
+                            class="form-control"
+                            id="last_name"
+                            name="last_name"
+                            placeholder="Enter last name"
+                            autocomplete="family-name"
+                            aria-describedby="last_nameError fullnameError" />
+                          <small
+                            class="text-danger error-message"
+                            id="last_nameError"
+                            role="alert"></small>
+                          <small
+                            class="text-danger error-message"
+                            id="fullnameError"
+                            role="alert"></small>
+                          <div class="form-check mt-2" id="legacyNameChoice" hidden>
+                            <input type="checkbox" class="form-check-input" id="confirmName" />
+                            <label class="form-check-label" for="confirmName">Confirm Name</label>
+                          </div>
+                        </div>
+                      </div>
                       <!-- Phone Number -->
                       <div class="col-md-6">
                         <div class="form-group">
@@ -507,24 +573,6 @@
                           <small
                             class="text-danger error-message"
                             id="password_confirmationError"></small>
-                        </div>
-                      </div>
-                      <!-- Fullname -->
-                      <div class="col-md-6">
-                        <div class="form-group">
-                          <label for="fullname" class="font-weight-bold"
-                            >Full Name</label
-                          >
-                          <input
-                            type="text"
-                            class="form-control"
-                            id="fullname"
-                            name="fullname"
-                            placeholder="Enter full name"
-                            required />
-                          <small
-                            class="text-danger error-message"
-                            id="fullnameError"></small>
                         </div>
                       </div>
                       <!-- Role -->

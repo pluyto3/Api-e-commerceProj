@@ -77,7 +77,9 @@ $(document).ready(function () {
         phone_number: phoneNum,
         password: pwd,
         password_confirmation: confirmPwd,
-        fullname: fnm,
+        first_name: firstName,
+        middle_name: middleName || null,
+        last_name: lastName,
         role: role,
       }),
 
