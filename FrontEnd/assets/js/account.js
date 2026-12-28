@@ -9,6 +9,7 @@ let role = null;
 let profileImage = null;
 let accountInfoRequest = null;
 let accountInfoLoaded = false;
+let loadedProfileName = null;
 
 // Browser checks improve feedback; the API still validates file content.
 function getProfileImageError(file) {
@@ -178,6 +179,28 @@ function displayNavbarProfileImage(imageFilename) {
   }
 }
 
+function populateProfileName(account) {
+  const legacy = account.first_name == null && account.last_name == null;
+  let first = account.first_name ?? "";
+  const middle = account.middle_name ?? "";
+  let last = account.last_name ?? "";
+  if (legacy) {
+    // Suggestions remain local until edited or explicitly confirmed.
+    const words = (account.fullname ?? "").trim().split(/\s+/);
+    last = words.length > 1 ? words.pop() : "";
+    first = words.join(" ");
+  }
+  // Compare with the values the browser actually displays in single-line inputs.
+  loadedProfileName = {
+    first: $("#first_name").val(first).val(),
+    middle: $("#middle_name").val(middle).val(),
+    last: $("#last_name").val(last).val(),
+    legacy,
+  };
+  $("#confirmName").prop("checked", false);
+  $("#legacyNameChoice").prop("hidden", !legacy);
+}
+
 // ==========================
 // Fetch User Account Info
 // ==========================
@@ -199,7 +222,7 @@ function loadAccountInfo(usr, token) {
       $("#username").val(res.username);
       $("#phone_number").val(res.phone_number);
       $("#email").val(res.email);
-      $("#fullname").val(res.fullname);
+      if ($("#signupForm").length) populateProfileName(res);
       $("#role").val(res.role);
 
       displayProfileImage(res.image);
@@ -305,7 +328,7 @@ function displayAddresses() {
           <div class="addressCard">
             <div class="addressInfo d-flex flex-column align-items-start" id="addressInfo">
                 <div class="accountDetails d-flex flex-wrap align-items-center">
-                  <span class="address-name">${address.fullname}</span>
+                  <span class="address-name">${$("<span>").text(address.fullname ?? "").html()}</span>
                   <span class="separator">|</span>
                   <span class="address-phone ml-2">${
                     address.phone_number
@@ -722,26 +745,76 @@ $(document).ready(function () {
   // ==========================
   // Update Own Account
   // ==========================
+  const $nameFields = $("#first_name, #middle_name, #last_name");
+
+  function showFullnameError(message) {
+    $("#fullnameError").text(message);
+    $nameFields.addClass("is-invalid").attr("aria-invalid", "true");
+  }
+
   $("#signupForm").on("submit", function (e) {
     e.preventDefault();
 
     const username = $("#username").val().trim();
     const phoneNumber = $("#phone_number").val().trim();
-    const fullname = $("#fullname").val().trim();
+    const first = $("#first_name").val();
+    const middle = $("#middle_name").val();
+    const last = $("#last_name").val();
     const password = $("#password").val();
     const passwordConfirmation = $("#password_confirmation").val();
     const currentPassword = $("#current_password").val();
 
     // Clear old error messages
     $(".error-message").text("");
+    $nameFields.removeClass("is-invalid").attr("aria-invalid", "false");
 
-    if (!username || !phoneNumber || !fullname) {
+    if (!username || !phoneNumber) {
       Swal.fire({
         icon: "warning",
         title: "Missing Information",
         text: "Please complete all required fields.",
       });
       return;
+    }
+
+    if (!loadedProfileName) {
+      showFullnameError("Wait for your account to load or refresh the page.");
+      return;
+    }
+
+    // Omit all name keys on unrelated saves, including edits that were undone.
+    const data = { username, phone_number: phoneNumber };
+    if (
+      (loadedProfileName.legacy && $("#confirmName").prop("checked")) ||
+      first !== loadedProfileName.first ||
+      middle !== loadedProfileName.middle ||
+      last !== loadedProfileName.last
+    ) {
+      const firstName = first.trim();
+      const middleName = middle.trim();
+      const lastName = last.trim();
+      const fullname = [firstName, middleName, lastName].filter(Boolean).join(" ");
+
+      let invalidName = false;
+      if (!firstName) {
+        $("#first_nameError").text("Please enter a first name.");
+        $("#first_name").addClass("is-invalid").attr("aria-invalid", "true");
+        invalidName = true;
+      }
+      if (!lastName) {
+        $("#last_nameError").text("Please enter a last name.");
+        $("#last_name").addClass("is-invalid").attr("aria-invalid", "true");
+        invalidName = true;
+      }
+      // Match registration's Unicode code point count, including separators.
+      if ([...fullname].length > 255) {
+        showFullnameError("Full name must not exceed 255 characters.");
+        invalidName = true;
+      }
+      if (invalidName) return;
+      data.first_name = firstName;
+      data.middle_name = middleName || null;
+      data.last_name = lastName;
     }
 
     // If either password field is used, both must match
@@ -761,12 +834,6 @@ $(document).ready(function () {
         return;
       }
     }
-
-    const data = {
-      username: username,
-      phone_number: phoneNumber,
-      fullname: fullname,
-    };
 
     // Only send password when user actually entered a new one
     if (password) {
@@ -792,6 +859,7 @@ $(document).ready(function () {
       data: JSON.stringify(data),
 
       success: function (res) {
+        if (res.user) populateProfileName(res.user);
         // Username may have changed, so update the cookie
         if (res.user && res.user.username) {
           $.cookie("username", res.user.username, {
@@ -825,8 +893,14 @@ $(document).ready(function () {
             $("#phone_numberError").text(errors.phone_number[0]);
           }
 
+          for (const field of ["first_name", "middle_name", "last_name"]) {
+            if (errors[field]) {
+              $(`#${field}Error`).text(errors[field][0]);
+              $(`#${field}`).addClass("is-invalid").attr("aria-invalid", "true");
+            }
+          }
           if (errors.fullname) {
-            $("#fullnameError").text(errors.fullname[0]);
+            showFullnameError(errors.fullname[0]);
           }
 
           if (errors.current_password) {

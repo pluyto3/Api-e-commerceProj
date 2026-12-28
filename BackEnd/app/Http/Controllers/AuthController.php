@@ -14,12 +14,43 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use App\Services\PushNotificationService;
+use App\Services\AccountName;
 use App\Models\FcmToken;
 use Illuminate\Support\Facades\DB;
 use App\Models\SupportTicket;
 
 class AuthController extends Controller
 {
+    /** Caller must hold the user's row lock inside a transaction. */
+    private function changeLockedPassword(User $user, string $newPassword): bool
+    {
+        if (Hash::check($newPassword, $user->password)) {
+            return false;
+        }
+
+        $history = DB::table('password_histories')
+            ->where('user_id', $user->user_id)->orderByDesc('id')
+            ->limit(5)->pluck('password_hash');
+        foreach ($history as $hash) {
+            if (Hash::check($newPassword, $hash)) {
+                return false;
+            }
+        }
+
+        DB::table('password_histories')->insert([
+            'user_id' => $user->user_id,
+            'password_hash' => $user->password,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $keep = DB::table('password_histories')->where('user_id', $user->user_id)
+            ->orderByDesc('id')->limit(5)->pluck('id');
+        DB::table('password_histories')->where('user_id', $user->user_id)
+            ->whereNotIn('id', $keep->all())->delete();
+        $user->password = Hash::make($newPassword);
+        return true;
+    }
+
     /**
      * User registration
      */
@@ -30,7 +61,6 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users,email',
             'phone_number' =>'required|string|max:13|unique:users,phone_number',
             'password' => 'required|string|min:8|confirmed',
-            'fullname' => 'required|string|max:255',
             'role' => 'required|string|in:user,seller',
         ], [
             'username.unique' => 'This username is already taken.',
@@ -48,6 +78,8 @@ class AuthController extends Controller
 
         $validated = $validator->validated();
 
+        $name = AccountName::resolve($request->all());
+
         // Generate verification token
         $verificationToken = Str::random(15);
 
@@ -57,7 +89,7 @@ class AuthController extends Controller
             'email' => $validated['email'],
             'phone_number' => $validated['phone_number'],
             'password' => Hash::make($validated['password']),
-            'fullname' => $validated['fullname'],
+            ...$name,
             'role' => $validated['role'],
             'token' => '',
             'verification_token' => $verificationToken,
@@ -79,13 +111,15 @@ class AuthController extends Controller
             );
 
             return response()->json([
-                'msg' => 'Your account was created, but the verification email could not be sent. Please use Resend Verification Email on the login page.'
+                'msg' => 'Your account was created, but the verification email could not be sent. Please use Resend Verification Email on the login page.',
+                'verification_email_sent' => false,
             ], 201);
         }
 
         // Registration successful and verification email sent
         return response()->json([
             'msg' => 'User successfully registered. Please check your email to verify your account.',
+            'verification_email_sent' => true,
             'user' => $user->only([
                 'user_id',
                 'username',
@@ -113,7 +147,8 @@ class AuthController extends Controller
 
         $admin = User::where('token', $token)->first();
 
-        if (!$admin || $admin->role !== 'admin') {
+        if (!$admin || !$admin->is_active || $admin->role !== 'admin'
+            || !is_string($admin->token) || !hash_equals($admin->token, $token)) {
             return response()->json([
                 'msg' => 'Unauthorized. Only administrators can create accounts.'
             ], 403);
@@ -125,7 +160,6 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users,email',
             'phone_number' => 'required|string|max:13|unique:users,phone_number',
             'password' => 'required|string|min:8|confirmed',
-            'fullname' => 'required|string|max:255',
             'role' => 'required|string|in:admin,seller,user',
         ], [
             'username.unique' => 'This username is already taken.',
@@ -142,13 +176,15 @@ class AuthController extends Controller
 
         $validated = $validator->validated();
 
+        $name = AccountName::resolve($request->all());
+
         // Create account as already verified
         $user = User::create([
             'username' => $validated['username'],
             'email' => $validated['email'],
             'phone_number' => $validated['phone_number'],
             'password' => Hash::make($validated['password']),
-            'fullname' => $validated['fullname'],
+            ...$name,
             'role' => $validated['role'],
             'token' => '',
             'email_verified_at' => now(),
@@ -348,13 +384,31 @@ class AuthController extends Controller
         }
 
         // Generate reset token only for verified accounts
-        $resetToken = Str::random(15);
+        $resetToken = Str::random(64);
 
         $user->reset_token = $resetToken;
+        $user->reset_token_created_at = now();
         $user->save();
 
         // Send reset email
-        $this->sendResetEmail($user);
+        try {
+            $this->sendResetEmail($user);
+        } catch (\Throwable $e) {
+            // Do not invalidate a newer request that superseded this one.
+            DB::transaction(function () use ($user, $resetToken) {
+                $account = User::whereKey($user->getKey())->lockForUpdate()->first();
+                if ($account && is_string($account->reset_token) &&
+                    hash_equals($account->reset_token, $resetToken)) {
+                    $account->reset_token = null;
+                    $account->reset_token_created_at = null;
+                    $account->save();
+                }
+            });
+            \Log::error('Reset email could not be sent.');
+            return response()->json([
+                'msg' => 'Unable to send the password reset email. Please try again later.',
+            ], 503);
+        }
 
         return response()->json([
             'msg' => 'Password reset link has been sent to your email.',
@@ -365,36 +419,28 @@ class AuthController extends Controller
      * PHP Mailer for sending reset email
      */
     public function sendResetEmail($user) {
+        $frontendUrl = rtrim(config('app.frontend_url'), '/');
+        $resetUrl = $frontendUrl . '/resetPassword.html?token=' . urlencode($user->reset_token);
+        $fullname = htmlspecialchars($user->fullname, ENT_QUOTES, 'UTF-8');
 
-        try {
+        $body = "
+            <h2>Reset Your Password</h2>
+            <p>Hello {$fullname},</p>
+            <p>You requested a password reset.</p>
+            <p>Please click the link below to reset your password:</p>
+            <p>
+                <a href='{$resetUrl}'>Reset Password</a>
+            </p>
+            <br>
+            <p>If you did not request this, you can ignore this email.</p>
+            <br>
+            <p>Thanks,<br>Hanz-Go Team</p>
+        ";
 
-            $frontendUrl = rtrim(config('app.frontend_url'), '/');
-            $resetUrl = $frontendUrl . '/resetPassword.html?token=' . urlencode($user->reset_token);
-            
-            $fullname = htmlspecialchars($user->fullname, ENT_QUOTES, 'UTF-8');
-
-            $body = "
-                <h2>Reset Your Password</h2>
-                <p>Hello {$fullname},</p>
-                <p>You requested a password reset.</p>
-                <p>Please click the link below to reset your password:</p>
-                <p>
-                    <a href='{$resetUrl}'>Reset Password</a>
-                </p>
-                <br>
-                <p>If you did not request this, you can ignore this email.</p>
-                <br>
-                <p>Thanks,<br>Hanz-Go Team</p>
-            ";
-
-            Mail::html($body, function ($message) use ($user) {
-                $message->to($user->email, $user->fullname)
-                    ->subject('Reset Your Password');
-            });
-
-        } catch (\Throwable $e) {
-            \Log::error('Reset email could not be sent: ' . $e->getMessage());
-        }
+        Mail::html($body, function ($message) use ($user) {
+            $message->to($user->email, $user->fullname)
+                ->subject('Reset Your Password');
+        });
     }
 
     /**
@@ -402,14 +448,6 @@ class AuthController extends Controller
     */
     
     public function resetPassword(Request $request, $token) {
-        $user = User::where('reset_token', $token)->first();
-
-        if (!$user) {
-            return response()->json([
-                'msg' => 'Invalid or expired reset token.'
-            ], 400);
-        }
-
         $validator = Validator::make($request->all(), [
             'password' => 'required|string|min:8|confirmed',
         ], [
@@ -424,10 +462,34 @@ class AuthController extends Controller
 
         $validated = $validator->validated();
 
-        // Update the user's password
-        $user->password = Hash::make($validated['password']);
-        $user->reset_token = null; // Clear the reset token
-        $user->save();
+        $result = DB::transaction(function () use ($token, $validated) {
+            $user = User::where('reset_token', $token)
+                ->whereNotNull('reset_token_created_at')
+                ->where('reset_token_created_at', '>', now()->subMinutes(60))
+                ->lockForUpdate()->first();
+
+            // Some database collations compare strings case-insensitively.
+            if (!$user || !is_string($user->reset_token) ||
+                !hash_equals($user->reset_token, $token)) {
+                return 'invalid';
+            }
+            if (!$this->changeLockedPassword($user, $validated['password'])) {
+                return 'reused';
+            }
+            $user->reset_token = null;
+            $user->reset_token_created_at = null;
+            $user->save();
+            return 'success';
+        });
+
+        if ($result === 'invalid') {
+            return response()->json(['msg' => 'Invalid or expired reset token.'], 400);
+        }
+        if ($result === 'reused') {
+            return response()->json([
+                'msg' => 'You cannot reuse your current or any of your previous five passwords.',
+            ], 422);
+        }
 
         return response()->json([
             'msg' => 'Password has been reset successfully. You can now log in with your new password.',
@@ -523,15 +585,13 @@ class AuthController extends Controller
             $user = User::where('token', $token)->first();
             if($user && $user->role === 'admin'){
                 $account = User::find($id);
-                if($account->role === 'admin'){
-                    return response()->json($account, 200);
-                } else if ($account->role === 'seller'){
-                    return response()->json($account, 200); 
-                } else if ($account->role === 'user') {
-                    return response()->json($account, 200);
-                } else {
+                if (!$account || !in_array($account->role, ['admin', 'seller', 'user'], true)) {
                     return response()->json(['message' => 'Account not Found'], 404);
                 }
+                if ($user->is_active && is_string($user->token) && hash_equals($user->token, $token)) {
+                    $account->makeVisible(AccountName::COMPONENTS);
+                }
+                return response()->json($account, 200);
             } else {
                 return response()->json([
                     'msg' => 'No user found.'
@@ -554,6 +614,11 @@ class AuthController extends Controller
             if($user){
                 $account = User::where('username', $username)->first();
                 if($account){
+                    // Other-account lookups (including seller lookups) retain their existing shape.
+                    if ($account->is($user) && $account->is_active
+                        && is_string($account->token) && hash_equals($account->token, $token)) {
+                        $account->makeVisible(AccountName::COMPONENTS);
+                    }
                     return response()->json($account, 200);
                 } else {
                     return response()->json(['message' => 'Account not Found'], 404);
@@ -573,63 +638,58 @@ class AuthController extends Controller
     /**
      * Update Account by ID
      */
-    public function updateAccount(Request $request, $id) {
+    public function updateAccount(Request $request, $id)
+    {
         $token = $request->bearerToken();
-        if($token) {
-
-            $user = User::where('token', $token)->first();
-
-            if (!$user || $user->role !== 'admin') {
-                return response()->json([
-                    'msg' => 'Not Authorized. Only Admins can Update Accounts'
-                ], 403);
-
-                }
-
-                $account = User::find($id);
-
-                if (!$account) {
-                return response()->json(['msg' => 'Account not found.'], 404);  
-                }
-
-                $validated = $request->validate([
-                    'editUsername' => 'sometimes|string|max:255|unique:users,username,' . $account->user_id . ',user_id',
-                    'editPhone_number' => 'sometimes|string|max:13|unique:users,phone_number,' . $account->user_id . ',user_id',
-                    'editEmail'    => 'sometimes|string|email|max:255|unique:users,email,' . $account->user_id . ',user_id',
-                    'editFullname' => 'sometimes|string|max:255',
-                    'editRole'     => 'sometimes|string|in:admin,seller,user',
-                    'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:102400'
-                ], [
-                    'editUsername.unique' =>
-                        'This username is already taken.',
-
-                    'editEmail.unique' =>
-                        'This email is already registered.',
-
-                    'editPhone_number.unique' =>
-                        'This phone number is already registered.',
-
-                    'editRole.in' =>
-                        'Role must be either Admin, Seller, or Customer.',
-                ]);
-
-                $account->username = $request->editUsername;
-                $account->phone_number = $request->editPhone_number;
-                $account->email = $request->editEmail;
-                $account->fullname = $request->editFullname;
-                $account->role = $request->editRole;
-                $account->save();
-
-                return response()->json([
-                    'msg' => 'Account info updated successfully.',
-                    'user' => $account->only(['user_id', 'username', 'email', 'fullname', 'role']),
-                    'status' => 200,
-                ]);
-        } else {    
-            return response()->json([
-                'msg' => 'No Token Provided.'
-            ], 400);
+        if (!$token) {
+            return response()->json(['msg' => 'No Token Provided.'], 400);
         }
+
+        $admin = User::where('token', $token)->first();
+        if (!$admin || !$admin->is_active || $admin->role !== 'admin') {
+            return response()->json(['msg' => 'Not Authorized. Only Admins can Update Accounts'], 403);
+        }
+
+        return DB::transaction(function () use ($request, $admin, $token, $id) {
+            // Lock actor and target in a consistent order, including an admin editing themselves.
+            $accounts = User::whereIn('user_id', [$admin->getKey(), $id])
+                ->orderBy('user_id')->lockForUpdate()->get()->keyBy('user_id');
+            $actor = $accounts->get($admin->getKey());
+            if (!$actor || !$actor->is_active || $actor->role !== 'admin'
+                || !is_string($actor->token) || !hash_equals($actor->token, $token)) {
+                return response()->json(['msg' => 'Not Authorized. Only Admins can Update Accounts'], 403);
+            }
+            $account = $accounts->get($id);
+            if (!$account) {
+                return response()->json(['msg' => 'Account not found.'], 404);
+            }
+
+            $validated = $request->validate([
+                'editUsername' => 'sometimes|string|max:255|unique:users,username,' . $account->user_id . ',user_id',
+                'editPhone_number' => 'sometimes|string|max:13|unique:users,phone_number,' . $account->user_id . ',user_id',
+                'editEmail' => 'sometimes|string|email|max:255|unique:users,email,' . $account->user_id . ',user_id',
+                'editRole' => 'sometimes|string|in:admin,seller,user',
+                'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:102400',
+            ], [
+                'editUsername.unique' => 'This username is already taken.',
+                'editEmail.unique' => 'This email is already registered.',
+                'editPhone_number.unique' => 'This phone number is already registered.',
+                'editRole.in' => 'Role must be either Admin, Seller, or Customer.',
+            ]);
+
+            $account->fill(AccountName::resolve($request->all(), $account));
+            $account->username = $validated['editUsername'] ?? $account->username;
+            $account->phone_number = $validated['editPhone_number'] ?? $account->phone_number;
+            $account->email = $validated['editEmail'] ?? $account->email;
+            $account->role = $validated['editRole'] ?? $account->role;
+            $account->save();
+
+            return response()->json([
+                'msg' => 'Account info updated successfully.',
+                'user' => $account->only(['user_id', 'username', 'email', 'fullname', 'role', ...AccountName::COMPONENTS]),
+                'status' => 200,
+            ]);
+        });
     }
 
     /**
@@ -668,12 +728,6 @@ class AuthController extends Controller
                 'unique:users,phone_number,' . $user->user_id . ',user_id',
             ],
 
-            'fullname' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
             'current_password' => ['nullable', 'required_with:password', 'string'],
 
             'password' => [
@@ -704,9 +758,32 @@ class AuthController extends Controller
 
         $validated = $validator->validated();
 
-        // Reject the entire update before assigning any account fields.
-        if (!empty($validated['password']) &&
-            !Hash::check($validated['current_password'], $user->password)) {
+        $input = $request->all();
+        $result = DB::transaction(function () use ($user, $token, $validated, $input) {
+            $account = User::whereKey($user->getKey())->lockForUpdate()->first();
+            if (!$account || !$account->is_active || !is_string($account->token) || !hash_equals($account->token, $token)) {
+                return 'invalid';
+            }
+            $name = AccountName::resolve($input, $account);
+            if (!empty($validated['password'])) {
+                if (!Hash::check($validated['current_password'], $account->password)) {
+                    return 'incorrect';
+                }
+                if (!$this->changeLockedPassword($account, $validated['password'])) {
+                    return 'reused';
+                }
+            }
+            $account->username = $validated['username'];
+            $account->phone_number = $validated['phone_number'];
+            $account->fill($name);
+            $account->save();
+            return $account;
+        });
+
+        if ($result === 'invalid') {
+            return response()->json(['msg' => 'Invalid Token.'], 401);
+        }
+        if ($result === 'incorrect') {
             return response()->json([
                 'errors' => [
                     'current_password' => ['The current password is incorrect.'],
@@ -714,16 +791,14 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $user->username = $validated['username'];
-        $user->phone_number = $validated['phone_number'];
-        $user->fullname = $validated['fullname'];
-
-        // Only change the password if a new password was entered
-        if (!empty($validated['password'])) {
-            $user->password = Hash::make($validated['password']);
+        if ($result === 'reused') {
+            return response()->json([
+                'errors' => [
+                    'password' => ['You cannot reuse your current or any of your previous five passwords.'],
+                ],
+            ], 422);
         }
-
-        $user->save();
+        $user = $result;
 
         return response()->json([
             'msg' => 'Profile updated successfully.',
@@ -733,6 +808,7 @@ class AuthController extends Controller
                 'email',
                 'phone_number',
                 'fullname',
+                ...AccountName::COMPONENTS,
                 'role',
                 'image',
             ]),

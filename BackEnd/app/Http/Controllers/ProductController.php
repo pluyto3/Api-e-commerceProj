@@ -150,6 +150,49 @@ class ProductController extends Controller
             ->exists();
     }
 
+    // Serialize Brand assignment with Brand deletion and availability changes.
+    private function saveProductWithActiveBrand(Product $product, User $user, ?int $expectedStock = null, ?callable $beforeSave = null): string
+    {
+        return DB::transaction(function () use ($product, $user, $expectedStock, $beforeSave) {
+            $brand = DB::table('brands')->where('brand_id', $product->brand_id)->lockForUpdate()->first();
+            if (!$brand || strtolower($brand->status ?? '') !== 'approved' || !$brand->is_active) {
+                return 'unavailable';
+            }
+            $current = null;
+            if ($product->exists) {
+                $current = Product::where('product_id', $product->product_id)->lockForUpdate()->first();
+                if (!$current || !$this->authorizeProductOwner($user, $current) ||
+                    (int) $current->brand_id !== (int) $product->getOriginal('brand_id')) {
+                    return 'unavailable';
+                }
+                if ($expectedStock === null || (int) $current->stock_quantity !== $expectedStock) {
+                    return 'stock_conflict';
+                }
+            }
+            if ($beforeSave && !$beforeSave()) {
+                return 'upload_failed';
+            }
+            if ($current) {
+                // Apply the edit to the locked row, including stock even when it
+                // matched the earlier, unlocked model's original value.
+                $current->forceFill($product->getDirty());
+                $current->stock_quantity = $product->stock_quantity;
+                $current->status = $product->status;
+                if ($user->role === 'seller') {
+                    $current->approval_status = 'pending';
+                    $current->approval_reason = null;
+                    $current->approved_at = null;
+                    $current->approved_by = null;
+                }
+                $current->save();
+                $product->setRawAttributes($current->getAttributes(), true);
+            } else {
+                $product->save();
+            }
+            return 'saved';
+        });
+    }
+
     private function formatProduct(Product $p): array
     {
         $stockQuantity = (int) ($p->stock_quantity ?? $p->amount ?? 0);
@@ -349,7 +392,9 @@ class ProductController extends Controller
                 } else {
                     return response()->json(['msg' => 'Failed to upload image.', 'path' => $destinationPath], 400);
                 }
-                $product->save();
+                if ($this->saveProductWithActiveBrand($product, $user) !== 'saved') {
+                    return response()->json(['msg' => 'The Brand is unavailable or the product changed. Refresh and try again.'], 422);
+                }
 
                 if ($user->role === 'seller') {
                     try {
@@ -662,6 +707,7 @@ class ProductController extends Controller
                     'edit_product_price' => 'required|numeric|min:0',
                     'edit_product_description' => 'nullable|string|max:1000',
                     'edit_stock_quantity' => 'required|integer|min:0',
+                    'edit_original_stock_quantity' => 'required|integer|min:0',
                     'edit_status' => 'nullable|string|in:active,inactive,out_of_stock',
                     'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:102400'
                 ]);
@@ -696,7 +742,8 @@ class ProductController extends Controller
 
                 $oldImage = $product->image;
 
-                if ($request->hasFile('image')) {
+                $saveImage = function () use ($request, $product) {
+                    if (!$request->hasFile('image')) return true;
                     $image = $request->file('image');
                     $imageName = time() . '.' . $image->getClientOriginalExtension();
                     $destinationPath = public_path('FrontEnd/assets/img/product');
@@ -704,10 +751,11 @@ class ProductController extends Controller
                         File::makeDirectory($destinationPath, 0755, true);
                     }
                     if (!$image->move($destinationPath, $imageName)) {
-                        return response()->json(['msg' => 'Failed to upload image.'], 500);
+                        return false;
                     }
                     $product->image = $imageName;
-                }
+                    return true;
+                };
 
                 /*
                 * Any seller edit requires admin approval again.
@@ -727,7 +775,16 @@ class ProductController extends Controller
                     $product->approved_by = null;
                 }
 
-                $product->save();
+                $saveResult = $this->saveProductWithActiveBrand($product, $user, (int) $request->edit_original_stock_quantity, $saveImage);
+                if ($saveResult === 'stock_conflict') {
+                    return response()->json(['msg' => 'Stock changed since you opened this editor. Copy your changes, refresh the product list, and reopen the editor.'], 409);
+                }
+                if ($saveResult === 'upload_failed') {
+                    return response()->json(['msg' => 'Failed to upload image.'], 500);
+                }
+                if ($saveResult !== 'saved') {
+                    return response()->json(['msg' => 'The Brand is unavailable or the product changed. Refresh and try again.'], 422);
+                }
 
                 // Remove replaced image.
                 if (

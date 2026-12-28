@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CategoryRequestController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandsController;
 use App\Http\Controllers\LocationController;
@@ -88,6 +89,11 @@ Route::group(['prefix' => 'products'], function($router) {
     });
 });
 
+// Seller Category Request Routes
+Route::post('/category-requests', [CategoryRequestController::class, 'store'])
+    ->middleware('throttle:category-request-submissions');
+Route::get('/category-requests/mine', [CategoryRequestController::class, 'mine']);
+
 // Category Routes
 Route::group(['prefix' => 'category'], function($router) {
     Route::controller(CategoryController::class)->group(function () {
@@ -113,8 +119,8 @@ Route::group(['prefix' => 'brands'], function($router) {
         Route::put('/{id}', 'updateBrands'); // Update a specific brand by ID
         Route::post('/{id}', 'updateBrands'); // Update a specific brand by ID
         Route::delete('/{id}', 'deleteBrands'); // Delete a specific brand by ID
-        Route::put('/{id}/deactivate', 'deactivateBrand')->middleware('admin.token'); // Deactivate a specific brand by ID
-        Route::put('/{id}/reactivate', 'reactivateBrand')->middleware('admin.token'); // Reactivate a specific brand by ID
+        Route::put('/{id}/deactivate', 'deactivateBrand'); // Authorized in controller
+        Route::put('/{id}/reactivate', 'reactivateBrand'); // Authorized in controller
     });
 });
 

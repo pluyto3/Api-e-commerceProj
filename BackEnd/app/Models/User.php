@@ -26,6 +26,9 @@ class User extends Authenticatable
         'phone_number',
         'password',
         'fullname',
+        'first_name',
+        'middle_name',
+        'last_name',
         'role',
         'token',
         'image',
@@ -42,6 +45,9 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $hidden = [
+        'first_name',
+        'middle_name',
+        'last_name',
         'password',
         'token',
         'reset_token',

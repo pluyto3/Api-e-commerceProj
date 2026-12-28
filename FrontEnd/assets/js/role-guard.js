@@ -10,7 +10,7 @@
   const pageAccess = {
     "dashboard.html": ["admin", "seller"],
     "brand.html": ["admin", "seller"],
-    "category.html": ["admin", "seller"],
+    "category.html": ["admin"],
     "product.html": ["admin", "seller"],
     "manageAccounts.html": ["admin"],
   };

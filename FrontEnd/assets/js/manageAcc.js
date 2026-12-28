@@ -217,18 +217,93 @@ function loadProfileImage() {
   });
 }
 
-// =======================================
-// ACCOUNT REGISTRATION
-// =======================================
+const accountNameKeys = ["first_name", "middle_name", "last_name"];
+let loadedEditName = null;
+let editRequestNumber = 0;
+
+function populateEditName(account) {
+  const legacy = account.first_name == null && account.last_name == null;
+  let first = account.first_name ?? "";
+  let last = account.last_name ?? "";
+  if (legacy) {
+    const words = (account.fullname ?? "").trim().split(/\s+/);
+    last = words.length > 1 ? words.pop() : "";
+    first = words.join(" ");
+  }
+  loadedEditName = {
+    id: String(account.user_id), legacy,
+    first_name: first, middle_name: account.middle_name ?? "", last_name: last,
+  };
+  for (const key of accountNameKeys) {
+    const field = $(`#edit_${key}`).val(loadedEditName[key]).attr("aria-invalid", "false");
+    loadedEditName[key] = field.val();
+  }
+  $("#editConfirmName").prop("checked", false);
+  $("#editLegacyNameChoice").prop("hidden", !legacy);
+}
+
+function showAccountNameError(field, message, editing) {
+  const prefix = editing ? "edit_" : "";
+  const combined = field === "fullname" || field === "editFullname";
+  const errorId = combined
+    ? (editing ? "editFullnameError" : "fullnameError")
+    : prefix + field + "Error";
+  $("#" + errorId).text(message);
+  for (const key of combined ? accountNameKeys : [field]) {
+    $("#" + prefix + key).addClass("is-invalid").attr("aria-invalid", "true");
+  }
+}
+
+// Return an empty object for an unchanged edit, and null to block an invalid save.
+function readAccountName(editing) {
+  const prefix = editing ? "edit_" : "";
+  const values = {};
+  let changed = false;
+  for (const key of accountNameKeys) {
+    const input = $("#" + prefix + key);
+    const raw = input.val();
+    if (editing && raw !== loadedEditName[key]) changed = true;
+    values[key] = raw.trim();
+    input.removeClass("is-invalid").attr("aria-invalid", "false");
+    $("#" + prefix + key + "Error").text("");
+  }
+  $(editing ? "#editFullnameError" : "#fullnameError").text("");
+  if (editing && !changed && !(loadedEditName.legacy && $("#editConfirmName").prop("checked"))) {
+    return {};
+  }
+
+  let invalid = false;
+  for (const key of ["first_name", "last_name"]) {
+    if (!values[key]) {
+      showAccountNameError(key, "Please enter a " + key.replace("_", " ") + ".", editing);
+      invalid = true;
+    }
+  }
+  const combined = accountNameKeys.map(key => values[key]).filter(Boolean).join(" ");
+  if ([...combined].length > 255) {
+    showAccountNameError("fullname", "Full name must not exceed 255 characters.", editing);
+    invalid = true;
+  }
+  return invalid ? null : values;
+}
+
 // =======================================
 // ADMIN ACCOUNT CREATION
 // =======================================
 function setupRegistrationForm() {
+  $("#accountModal").on("hidden.bs.modal", function () {
+    // Mask both password fields again before the dialog is reopened.
+    this.querySelectorAll('.account-password-field .password-toggle[aria-pressed="true"]')
+      .forEach(button => button.click());
+  });
+
   $("#accountForm").on("submit", function (e) {
     e.preventDefault();
 
     const $createButton = $("#createAcc");
     const originalButtonText = $createButton.text();
+    const name = readAccountName(false);
+    if (!name) return;
 
     const formData = {
       username: $("#username").val().trim(),
@@ -236,7 +311,8 @@ function setupRegistrationForm() {
       phone_number: $("#phone_number").val().trim(),
       password: $("#password").val(),
       password_confirmation: $("#password_confirmation").val(),
-      fullname: $("#fullname").val().trim(),
+      ...name,
+      middle_name: name.middle_name || null,
       role: $("#role").val(),
     };
 
@@ -305,6 +381,8 @@ function setupRegistrationForm() {
             ) {
               $("#password_confirmationError").text(message);
               $("#password_confirmation").addClass("is-invalid");
+            } else if (field === "fullname" || accountNameKeys.includes(field)) {
+              showAccountNameError(field, message, false);
             } else {
               $(`#${field}Error`).text(message);
               $(`[name="${field}"]`).addClass("is-invalid");
@@ -532,7 +610,7 @@ function appendTableRow(tableId, user) {
       <td>${user.user_id}</td>
       <td>${user.username}</td>
       <td>${user.email}</td>
-      <td>${user.fullname}</td>
+      <td>${$("<span>").text(user.fullname ?? "").html()}</td>
       <td>${user.phone_number}</td>
       <td>${formatRoleLabel(user.role)}</td>
       <td>${statusBadge}</td>
@@ -633,14 +711,21 @@ function setupEditButtons() {
     ).removeClass("is-invalid");
 
     const userId = $(this).data("id");
+    const requestNumber = ++editRequestNumber;
+    loadedEditName = null;
+    $("#editAccount").prop("disabled", true).text("Update");
+    $("#editAccountForm")[0].reset();
+    $("#editLegacyNameChoice").prop("hidden", true);
     $("#user_id").val(userId);
 
     fetchData(`getAccount_id/${userId}`, (res) => {
+      if (requestNumber !== editRequestNumber || String(res.user_id) !== String(userId)) return;
       $("#editUsername").val(res.username);
       $("#editEmail").val(res.email);
       $("#editPhone_number").val(res.phone_number);
-      $("#editFullname").val(res.fullname);
+      populateEditName(res);
       $("#editRole").val(res.role);
+      $("#editAccount").prop("disabled", false);
     });
   });
 }
@@ -651,8 +736,16 @@ function setupEditButtons() {
 function setupAccountUpdate() {
   $("#editAccountForm").on("submit", function (e) {
     e.preventDefault();
+    if (!loadedEditName || loadedEditName.id !== String($("#user_id").val())) return;
+    const name = readAccountName(true);
+    if (!name) return;
+    const requestNumber = editRequestNumber;
     const fd = new FormData(this);
-    fd.append("_method", "PUT");
+    fd.set("_method", "PUT");
+    for (const key of accountNameKeys) {
+      if (key in name) fd.set(key, name[key]);
+      else fd.delete(key);
+    }
     const $editButton = $("#editAccount");
     const originalButtonText = $editButton.text();
 
@@ -676,12 +769,15 @@ function setupAccountUpdate() {
           );
       },
       success: (res) => {
+        if (requestNumber !== editRequestNumber) return;
         if (res.status === 200) {
+          if (res.user) populateEditName(res.user);
           Swal.fire({
             icon: "success",
             title: "Account Updated",
             text: "Changes saved successfully.",
           }).then(() => {
+            if (requestNumber !== editRequestNumber) return;
             $editButton.text("Update");
             this.reset();
             location.reload();
@@ -689,9 +785,14 @@ function setupAccountUpdate() {
         }
       },
       error: (xhr) => {
+        if (requestNumber !== editRequestNumber) return;
         if (xhr.status === 422 && xhr.responseJSON?.errors) {
           const errors = xhr.responseJSON.errors;
           for (let field in errors) {
+            if (accountNameKeys.includes(field) || field === "fullname" || field === "editFullname") {
+              showAccountNameError(field, errors[field][0], true);
+              continue;
+            }
             $(`#${field}Error`).text(errors[field][0]);
             $(`[name="${field}"]`).addClass("is-invalid");
           }
@@ -706,7 +807,9 @@ function setupAccountUpdate() {
       },
       complete: () => {
         $("#wait").hide();
-        $editButton.prop("disabled", false).text(originalButtonText);
+        if (requestNumber === editRequestNumber) {
+          $editButton.prop("disabled", false).text(originalButtonText);
+        }
       },
     });
   });

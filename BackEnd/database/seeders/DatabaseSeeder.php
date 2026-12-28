@@ -13,7 +13,8 @@ class DatabaseSeeder extends Seeder
      * Seed the application's database.
      */
     public function run(): void {
-        User::updateOrCreate(
+        // Never overwrite the name or credentials of an existing account on a rerun.
+        User::firstOrCreate(
             ['email' => 'admin@hanzgo.com'],
             [
                 'username' => 'admin',
