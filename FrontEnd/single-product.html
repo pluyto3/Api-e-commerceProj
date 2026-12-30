@@ -310,13 +310,36 @@
             <span id="breadcrumb-product">Product</span>
           </nav>
 
+          <!-- Product loading / unavailable state -->
+          <div
+            id="product-page-state"
+            class="single-product-details-card text-center py-5 px-3"
+            role="status"
+            aria-atomic="true">
+            <i
+              id="product-state-icon"
+              class="fas fa-spinner fa-spin fa-3x text-primary mb-3"
+              aria-hidden="true"></i>
+            <h1 id="product-state-title" class="h3 font-weight-bold">Loading product...</h1>
+            <p id="product-state-message" class="text-muted mb-0">
+              Checking product availability.
+            </p>
+            <a
+              id="product-state-back"
+              class="btn btn-primary mt-3 d-none"
+              href="shop.html"
+              hidden>
+              <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to Shop
+            </a>
+          </div>
+
           <!-- Main Product Card -->
-          <div class="single-product-card">
+          <div id="product-main-card" class="single-product-card d-none" hidden>
             <!-- Product Image -->
             <div class="single-product-gallery">
               <div class="single-product-image-box">
                 <img
-                  src=""
+                  src="assets/img/back.jpg"
                   id="main-img"
                   class="single-product-main-image"
                   alt="Product Image" />
@@ -360,36 +383,39 @@
                 </span>
 
                 <div>
-                  <strong id="stock-status">In Stock</strong>
+                  <strong id="stock-status">Checking availability...</strong>
                   <span id="product-stock"></span>
                 </div>
               </div>
 
               <!-- Quantity -->
               <div class="product-purchase-section">
-                <label class="quantity-label">Quantity</label>
+                <label class="quantity-label" for="product-quantity-input">Quantity</label>
 
                 <div class="quantity-selector">
                   <button
                     type="button"
                     class="quantity-button"
                     id="quantity-decrease"
-                    aria-label="Decrease quantity">
+                    aria-label="Decrease quantity"
+                    disabled>
                     <i class="fas fa-minus"></i>
                   </button>
 
                   <input
                     type="number"
                     id="product-quantity-input"
-                    value="1"
+                    value="0"
                     min="1"
-                    class="quantity-input" />
+                    class="quantity-input"
+                    disabled />
 
                   <button
                     type="button"
                     class="quantity-button"
                     id="quantity-increase"
-                    aria-label="Increase quantity">
+                    aria-label="Increase quantity"
+                    disabled>
                     <i class="fas fa-plus"></i>
                   </button>
                 </div>
@@ -397,12 +423,12 @@
 
               <!-- Actions -->
               <div class="product-action-buttons">
-                <button type="button" class="btn product-add-to-cart-btn">
+                <button type="button" class="btn product-add-to-cart-btn" disabled>
                   <i class="fas fa-cart-plus"></i>
                   Add to Cart
                 </button>
 
-                <button type="button" class="btn product-buy-now-btn">
+                <button type="button" class="btn product-buy-now-btn" disabled>
                   Buy Now
                 </button>
               </div>
@@ -428,7 +454,7 @@
           </div>
 
           <!-- Product Details -->
-          <div class="single-product-details-card">
+          <div id="product-details-card" class="single-product-details-card d-none" hidden>
             <div class="single-product-details-header">
               <i class="fas fa-info-circle"></i>
 
@@ -446,7 +472,7 @@
       </section>
 
       <!-- More From This Seller -->
-      <section class="related-products-section">
+      <section id="product-related-section" class="related-products-section d-none" hidden>
         <div class="container-fluid single-product-container">
           <div class="related-products-heading">
             <div>

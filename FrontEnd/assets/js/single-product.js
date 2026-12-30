@@ -105,6 +105,77 @@ function syncQuantityControls() {
   $increase.prop("disabled", quantity >= currentProductStock);
 }
 
+// Keep the default loading state separate from the actual product content.
+function setProductContentVisible(visible) {
+  $("#product-main-card, #product-details-card, #product-related-section")
+    .prop("hidden", !visible)
+    .toggleClass("d-none", !visible);
+  $("#product-page-state")
+    .prop("hidden", visible)
+    .toggleClass("d-none", visible);
+}
+
+function showProductLoadFailure(unavailable) {
+  currentProductStock = 0;
+  currentProductAvailable = false;
+  currentProductSellerId = null;
+  currentProductSellerUsername = "";
+  syncQuantityControls();
+  $(".product-add-to-cart-btn, .product-buy-now-btn").prop("disabled", true);
+
+  $("#stock-status").text("Unavailable");
+  $("#product-stock").text("");
+  $("#product-state-title").text(
+    unavailable ? "Product Unavailable" : "Unable to Load Product",
+  );
+  $("#product-state-message").text(
+    unavailable
+      ? "This product is currently unavailable or no longer listed in our shop."
+      : "Please refresh the page or return to the shop.",
+  );
+  $("#product-state-icon")
+    .removeClass("fa-spinner fa-spin text-primary")
+    .addClass("fa-exclamation-circle text-warning");
+  $("#product-state-back").prop("hidden", false).removeClass("d-none");
+  setProductContentVisible(false);
+}
+
+// The public API supplies these fields for every product; never enable
+// purchases for an empty, malformed or mismatched response.
+function getRequestedProduct(response, productId) {
+  let product = response?.product ?? response?.data ?? response;
+  if (Array.isArray(product)) product = product[0];
+
+  if (!product || typeof product !== "object") return null;
+
+  const id = product.product_id ?? product.id;
+  const name = product.product_name ?? product.name;
+  const stock = product.stock_quantity ?? product.stock;
+  const price = product.product_price ?? product.price;
+  const isNumeric = (value) =>
+    (typeof value === "number" ||
+      (typeof value === "string" && value.trim() !== "")) &&
+    Number.isFinite(Number(value));
+
+  if (
+    (typeof id !== "number" && typeof id !== "string") ||
+    String(id) !== productId ||
+    typeof name !== "string" ||
+    !name.trim() ||
+    !isNumeric(stock) ||
+    !Number.isSafeInteger(Number(stock)) ||
+    Number(stock) < 0 ||
+    !isNumeric(price) ||
+    Number(price) < 0 ||
+    typeof product.status !== "string" ||
+    typeof product.approval_status !== "string"
+  ) {
+    return null;
+  }
+
+  return product;
+}
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -240,29 +311,17 @@ $(document).ready(function () {
   const urlParams = new URLSearchParams(window.location.search);
   const productId = urlParams.get("id");
 
-  if (!productId) {
-    console.error("❌ No product ID found in URL.");
-    return;
-  }
-
-  console.log(" Product ID:", productId);
-
   // --- Fetch Product Details ---
-  $.ajax({
-    url: `${ip}/api/products/${productId}?scope=public`,
+  const productRequest = {
+    url: `${ip}/api/products/${encodeURIComponent(productId ?? "")}?scope=public`,
     method: "GET",
     headers: getApiHeaders(),
+    dataType: "json",
+    timeout: 15000,
     success: function (response) {
-      console.log(" Product Response:", response);
-
-      // Handle if the API returns an array or wraps it in 'product' or 'data'
-      let product = response.product || response.data || response;
-      if (Array.isArray(product)) {
-        product = product[0];
-      }
-
+      const product = getRequestedProduct(response, productId);
       if (!product) {
-        console.error("Product data not found in response.");
+        showProductLoadFailure(false);
         return;
       }
 
@@ -278,9 +337,7 @@ $(document).ready(function () {
 
       const imgUrl = resolveProductImage(product.image);
 
-      const price = Number.parseFloat(
-        product.product_price || product.price || 0,
-      );
+      const price = Number(product.product_price ?? product.price);
 
       currentProductSellerId =
         product.seller?.user_id ||
@@ -326,12 +383,10 @@ $(document).ready(function () {
           "No product description available.",
       );
 
-      const stock = product.stock_quantity ?? product.stock ?? 0;
-      const productStatus = (product.status || "active").toLowerCase();
-      const approvalStatus = (
-        product.approval_status || "approved"
-      ).toLowerCase();
-      currentProductStock = parseInt(stock, 10) || 0;
+      const stock = product.stock_quantity ?? product.stock;
+      const productStatus = product.status.toLowerCase();
+      const approvalStatus = product.approval_status.toLowerCase();
+      currentProductStock = Number(stock);
       currentProductAvailable =
         approvalStatus === "approved" &&
         productStatus === "active" &&
@@ -364,14 +419,22 @@ $(document).ready(function () {
       );
 
       syncQuantityControls();
+      setProductContentVisible(true);
 
       // Load products from the same shop
       loadSameShopProducts(product);
     },
     error: function (xhr) {
-      console.error(" Error fetching product:", xhr.responseText);
+      console.error("Error fetching product:", xhr.status);
+      showProductLoadFailure(xhr.status === 404);
     },
-  });
+  };
+
+  if (/^[1-9]\d*$/.test(productId || "")) {
+    $.ajax(productRequest);
+  } else {
+    showProductLoadFailure(true);
+  }
 
   // --- Load Same Shop Products ---
   function loadSameShopProducts(currentProduct) {
