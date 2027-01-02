@@ -32,6 +32,7 @@ function load_user() {
   profileImage = $.cookie("profileImage");
   currentUserId = $.cookie("user_id") || currentUserId;
   updateCustomerOrderSortControl();
+  updateSellerOrderSortControl();
 
   // DOM elements
   const $displayUsername = $("#displayUsername");
@@ -185,6 +186,18 @@ function updateCustomerOrderSortControl() {
   $("#customerOrderSort").prop("disabled", !enabled);
   $("#userOrderFilters").toggleClass("flex-wrap align-items-end", enabled);
   $("#userSellerFilter, #userDateFilter").toggleClass("mb-2", enabled);
+}
+
+// Seller Order Management only; never enable in the shared admin view.
+function isSellerOrderSortEnabled() {
+  return !!usr && !!token && isSellerSalesView();
+}
+
+function updateSellerOrderSortControl() {
+  const enabled = isSellerOrderSortEnabled();
+  $("#sellerOrderSortControl").prop("hidden", !enabled);
+  $("#sellerOrderSort").prop("disabled", !enabled);
+  $("#managementOrderToolbar").toggleClass("flex-wrap align-items-end", enabled);
 }
 
 function getOrderDetailsUrlParams() {
@@ -1141,7 +1154,7 @@ function getActiveRawOrderItems(items = []) {
 
 // Use the creation day supplied by the checkout API. Do not treat an update
 // as a new order. Legacy responses can fall back to creation/date fields.
-function getCustomerOrderSortDate(order = {}) {
+function getTransactionSortDate(order = {}) {
   const candidates = [
     order.created_date,
     order.created_at,
@@ -1166,7 +1179,7 @@ function getCustomerOrderSortDate(order = {}) {
   return "";
 }
 
-function compareCustomerOrderIds(left, right, newest) {
+function compareTransactionIds(left, right, newest) {
   const a = String(left ?? "").replace(/^0+(?=\d)/, "");
   const b = String(right ?? "").replace(/^0+(?=\d)/, "");
   const aKnown = /^\d+$/.test(a);
@@ -1177,14 +1190,14 @@ function compareCustomerOrderIds(left, right, newest) {
   return comparison * (newest ? -1 : 1);
 }
 
-function compareCustomerOrderDates(left, right, newest) {
+function compareTransactionDates(left, right, newest) {
   // Unknown dates stay at the end in either direction.
   if (!left || !right) return left === right ? 0 : left ? -1 : 1;
   if (left === right) return 0;
   return (left < right ? -1 : 1) * (newest ? -1 : 1);
 }
 
-function sortCustomerOrderCards(cards, selectedSort) {
+function sortTransactionCards(cards, selectedSort) {
   const modes = ["newest", "oldest", "amount-asc", "amount-desc"];
   const mode = modes.includes(selectedSort) ? selectedSort : "newest";
 
@@ -1203,11 +1216,19 @@ function sortCustomerOrderCards(cards, selectedSort) {
     // cards (including multiple sellers belonging to the same checkout).
     const newest = mode !== "oldest";
     return (
-      compareCustomerOrderDates(a.date, b.date, newest) ||
-      compareCustomerOrderIds(a.orderId, b.orderId, newest) ||
+      compareTransactionDates(a.date, b.date, newest) ||
+      compareTransactionIds(a.orderId, b.orderId, newest) ||
       a.position - b.position
     );
   });
+}
+
+function getCustomerOrderSortDate(order = {}) {
+  return getTransactionSortDate(order);
+}
+
+function sortCustomerOrderCards(cards, selectedSort) {
+  return sortTransactionCards(cards, selectedSort);
 }
 
 // =======================================
@@ -1945,6 +1966,9 @@ function renderOrders(filter = "all") {
 
   let renderedCardCount = 0;
   const canUpdateStatus = role === "admin" || isSellerSalesView();
+  const sellerSortEnabled = isSellerOrderSortEnabled();
+  const sellerCards = [];
+  const selectedSort = sellerSortEnabled ? $("#sellerOrderSort").val() : null;
 
   (globalOrders || []).forEach((order) => {
     const dateMatches =
@@ -1991,8 +2015,14 @@ function renderOrders(filter = "all") {
       const groupTotal = sumItemsTotal(groupItems);
       const groupQuantity = sumItemsQuantity(groupItems);
 
-      const totalValue =
-        groupItems.length === 0
+      // The management API returns the parent checkout total even for a
+      // seller-scoped order. A zero seller total must not fall back to it.
+      // Preserve the existing original item totals (including cancellations).
+      const totalValue = isSellerSalesView()
+        ? groupItems.length > 0
+          ? groupTotal
+          : Number(sellerOrder?.seller_subtotal ?? NaN)
+        : groupItems.length === 0
           ? fallbackTotal
           : groupTotal > 0
             ? groupTotal
@@ -2009,7 +2039,9 @@ function renderOrders(filter = "all") {
               ? fallbackQuantity
               : groupQuantity;
 
-      const total = formatCurrency(totalValue);
+      const total = isSellerSalesView() && !Number.isFinite(totalValue)
+        ? "N/A"
+        : formatCurrency(totalValue);
       const quantity = quantityValue;
 
       const tracking =
@@ -2111,7 +2143,7 @@ function renderOrders(filter = "all") {
           ? `<span class="admin-order-item-pill">+${normalizedItems.length - 3} more</span>`
           : "";
 
-      $container.append(`
+      const cardHtml = `
         <div class="admin-order-card">
           <div class="admin-order-card-image-wrap">
             <img
@@ -2147,7 +2179,7 @@ function renderOrders(filter = "all") {
               </div>
               <div>
                 <span>Total</span>
-                <strong>₱${escapeHtml(total)}</strong>
+                <strong>${isSellerSalesView() && total === "N/A" ? "" : "₱"}${escapeHtml(total)}</strong>
               </div>
               <div>
                 <span>Quantity</span>
@@ -2173,11 +2205,29 @@ function renderOrders(filter = "all") {
             </div>
           </div>
         </div>
-      `);
+      `;
 
+      if (sellerSortEnabled) {
+        sellerCards.push({
+          html: cardHtml,
+          date: getTransactionSortDate(order),
+          amount: Number(total),
+          orderId,
+          position: sellerCards.length,
+        });
+      } else {
+        // Administrator rendering preserves the existing API/source order.
+        $container.append(cardHtml);
+      }
       renderedCardCount++;
     });
   });
+
+  if (sellerSortEnabled) {
+    sortTransactionCards(sellerCards, selectedSort).forEach((card) => {
+      $container.append(card.html);
+    });
+  }
 
   if (renderedCardCount === 0) {
     $container.html(`
@@ -3048,6 +3098,12 @@ $(document).on(
       .addClass("fa-chevron-down");
   },
 );
+
+$(document).on("change", "#sellerOrderSort", function () {
+  if (isSellerOrderSortEnabled()) {
+    renderOrders($("#statusFilter").val() || activeAdminOrderFilter || "all");
+  }
+});
 
 $(document).on("change", "#customerOrderSort", function () {
   if (isCustomerOrderSortEnabled()) {

@@ -441,7 +441,17 @@
                   <option value="cancelled">Cancelled</option>
                 </select>
 
-                <div class="admin-order-toolbar">
+                <div class="admin-order-toolbar" id="managementOrderToolbar">
+                  <div id="sellerOrderSortControl" class="flex-shrink-0" hidden>
+                    <label for="sellerOrderSort" class="small mb-1">Sort by</label>
+                    <select id="sellerOrderSort" class="form-control" disabled>
+                      <option value="newest" selected>Newest First</option>
+                      <option value="oldest">Oldest First</option>
+                      <option value="amount-asc">Amount: Low to High</option>
+                      <option value="amount-desc">Amount: High to Low</option>
+                    </select>
+                  </div>
+
                   <input
                     type="text"
                     id="adminOrderSearch"

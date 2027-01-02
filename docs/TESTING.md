@@ -1,5 +1,67 @@
 # Hanz-Go testing and evidence
 
+## Requirement 7 seller transaction sorting review checkpoint - 2027-01-02
+
+**Requirement and source.** User-supplied original grading rubric: "The seller transaction is sorted. (10 points)". SELLER-TRANSACTION-SORT-001 was owner-approved. GitHub baseline `4ca624955a5d28e97c854139ae409b3ddd8da1db` on `fix/auth-ui-main-20261118`, remote comparison identical. Inspected source at this revision: the shared seller/admin management renderer (`renderOrders`) and CheckoutController `getAllOrders` use `/api/checkout/all`; backend scopes seller items/seller orders by seller ID and orders by creation timestamp descending, while API creation dates have day precision. Management already had status, date, and search filters, but no user-selectable sort for sellers. No changes are proposed to the backend or its authorization.
+
+### IMPLEMENTED behavior and offline test coverage
+
+- Native selector initially hidden/disabled, enabled for authenticated seller sales only. Default Newest First; alternative Oldest First, Amount: Low to High, Amount: High to Low.
+- Reuses the prior creation-day comparison (never update timestamp), numerical checkout-ID tie break, missing dates last, newest-first ties for amounts, exact source-position tie break. Existing customer comparison behavior preserved. Seller cards are sorted only after existing owner/status/date/search filters; the original API/source ordering remains unchanged for administrators.
+- The sort key is the already formatted displayed seller-card amount. Seller-only subtotal correction: a zero seller item total remains zero rather than using the entire checkout total (including other sellers). Cancelled original item amounts continue to be displayed. A missing group uses scoped seller-order subtotal if available; nonfinite totals show N/A and sort behind known amounts. No changed endpoints, status/quantity/purchase actions or data writes; no claim of complete seller authorization/security.
+- Tests execute actual frontend code in a VM with synthetic API replies and mocked DOM and events, not a live browser. Foreign synthetic data deliberately injected to exercise existing frontend filtering; the scoped API response shape also tested. Modal dispatch tested with destination functions stubbed, not live details/state changes.
+
+| Approved acceptance scenario | Offline result / limits |
+|---|---|
+| SELLER-SORT-01/02 – newest/oldest | PASS: date ordering rather than IDs or update times; invalid selection returns to newest; same-day/amount ties and missing dates covered. |
+| SELLER-SORT-03/04 – amount sorting both directions | PASS: numeric visible per-seller amounts, including cancelled original amount; zero retained for a multi-seller checkout. |
+| SELLER-SORT-05 – status | PASS: each of five status tabs, all-summary return, unchanged overall status counts. |
+| SELLER-SORT-06/07 – search/date | PASS: product, customer, order ID, tracking, exact date, clearing filters. |
+| SELLER-SORT-08 – combined filters | PASS: pending same-day shirt fixtures; both amount directions and a no-match result. |
+| SELLER-SORT-09 – ownership/multi-seller | PASS in mock: two sellers, scoped and mixed payloads, each sees correct tested share; foreign product/card withheld. Real API authorization not retested. |
+| SELLER-SORT-10 – empty results | PASS: empty source and no matching filters; no foreign sales. |
+| SELLER-SORT-11 – no refetch/mutation | PASS: unchanged mock request log and serialized order list after sorting/filtering. |
+| SELLER-SORT-12 – customer/admin regressions | PASS in mock: seller sort hidden/disabled for customer, admin, unknown and signed-out sessions; existing customer sorting suite and prior role/deep-link tests pass; admin keeps source order. |
+| SELLER-SORT-13 – existing controls | PASS in mock: sorted View/Update buttons dispatch own order/seller/status; final card remains locked. The mock does not exercise live dialogs or save changes. |
+
+**Execution:** ChatGPT created a fresh isolated Linux Git review workspace from exact GitHub source blobs and executed with Node v24.24.0. Commands at repository root:
+
+```sh
+node --check FrontEnd/assets/js/orderDetails.js
+node --test FrontEnd/tests/seller-transaction-sort.test.cjs
+node --test FrontEnd/tests/auth-regression.test.cjs FrontEnd/tests/profile-image-upload.test.cjs FrontEnd/tests/manage-accounts-name.test.cjs FrontEnd/tests/product-unavailable.test.cjs FrontEnd/tests/customer-transaction-sort.test.cjs FrontEnd/tests/seller-transaction-sort.test.cjs
+node FrontEnd/tests/category-requests.test.cjs
+git diff --check
+```
+
+**Linux review.** Syntax, 13/13 focused tests, 80/80 combined tests (0 failed and 0 skipped), the category-request script and Git whitespace checks passed. Development checks caught a helper naming regression and two test event-binding issues. All three were corrected before the final runs. The review workspace used offline tests only.
+
+### Windows regression and local browser evidence - 2027-01-02
+
+**TESTED on the owner's Windows/XAMPP development setup.** PowerShell output shows successful patch validation and application on the expected clean baseline. The commands above passed locally. The focused run passed 13/13 in 237.1661 ms. The combined run included those 13 seller tests and 67 existing tests, with 80 passed, 0 failed, 0 cancelled and 0 skipped in 458.6658 ms. The separate category-request script passed. Two cookie diagnostics appeared during the combined run without a test failure. The local Node version was not recorded.
+
+**Pre-documentation Git state.** The owner reported branch `fix/auth-ui-main-20261118` at `4ca6249`. Before this documentation follow-up, `git diff --stat` showed four tracked files (+134/-13). The sole untracked path was `FrontEnd/tests/seller-transaction-sort.test.cjs`. The unstaged `git diff --check` passed for tracked changes. Include the new test in the staged whitespace check.
+
+**Desktop observations.** Owner-supplied localhost screenshots support a PASS for the sampled behavior in all 13 scenarios below. The screenshots show the visible rows and selected controls at capture time. They do not establish every row, each intermediate action or server-side enforcement. No account names, order identifiers, tracking numbers, contact details or screenshots are included in this record.
+
+| Scenario | Observed browser evidence |
+|---|---|
+| SELLER-SORT-01 | Newest First was the default. A November order preceded September orders, with descending IDs among the sampled same-day cards. |
+| SELLER-SORT-02 | Oldest First showed earlier dates first. The second seller's cancelled list showed ascending IDs for a same-day tie. |
+| SELLER-SORT-03 | Low-to-high sorting with date and product filters put two equal lower amounts before a higher cancelled amount. |
+| SELLER-SORT-04 | High-to-low sorting placed the largest visible amount first, including retained amounts on cancelled cards. |
+| SELLER-SORT-05 | All and the five individual status tabs retained the selected sort. The first seller's initial and final summary counts matched. |
+| SELLER-SORT-06 | Product, customer and order-number searches retained sorting. A nonmatch showed an empty state and clearing the search restored cards. |
+| SELLER-SORT-07 | Exact dates produced multiple matches, one match and no matches. Clearing the date restored the leading cards and retained the sort. |
+| SELLER-SORT-08 | Combined status, product, date and amount settings returned the expected shipped and delivered cards, a nonmatch and an ascending three-card sample. |
+| SELLER-SORT-09 | The second seller's search excluded a sampled first-seller order and returned an order of its own. A shared checkout showed different products and totals for the two sellers. |
+| SELLER-SORT-10 | A status with zero matches retained the selected amount sort. Returning to All restored cards. |
+| SELLER-SORT-11 | Across captured sort, tab and search changes, Fetch/XHR continued to show one order-list request. The final search-clear step was not captured in this sequence. In-memory immutability was tested offline. |
+| SELLER-SORT-12 | Customer My Orders retained Newest First, descending amount sorting and the seller filter. The customer list request succeeded. Administrator management retained its summary and filters without a sort dropdown. Its management request succeeded. |
+| SELLER-SORT-13 | View and Update Status matched the same shipped order by tracking reference. The update dialog identified the correct seller and order and offered Delivered as the next status. A delivered card sorted by descending amount showed View and a locked Final control in place of Update Status. |
+
+**Evidence limits.** Tracking search, zero seller shares, malformed values, signed-out or unknown roles and all four customer sort modes were covered by offline tests. This browser run sampled two customer sort modes. The open dialogs obscured the sort selector. Source inspection confirms a disabled Final button and the seller's shipped-to-delivered transition. The screenshots do not demonstrate a submitted change. No direct authorization, database integrity, payment processing, notification delivery, mobile, keyboard, concurrency or production tests are claimed. These results do not assign a grading score.
+
 ## New Home PC Requirement 6 customer transaction sorting checkpoint - 2027-01-02
 
 **Provenance and scope.** The owner authorized CUSTOMER-TRANSACTION-SORT-001, the scoped SELLER-PURCHASES-001 correction and the local synthetic setup/cleanup, and supplied screenshots and PowerShell/Tinker results from Dec 30–31, 2026 and Jan 2, 2027. ChatGPT reviewed GitHub `5d0afad` (branch `fix/auth-ui-main-20261118`), reconstructed the approved source patches and verified the focused offline tests; the owner executed the local browser/database steps. Frontend operated on the New Home PC Windows/XAMPP localhost with loopback Laravel API and development MySQL/MariaDB `ecommerce`; runtime versions were not re-measured for Requirement 6. No credentials, account names/contact details or raw screenshots are included. IMPLEMENTED and TESTED for the recorded scenarios, not independent live reproduction, an exhaustive system/security test, or an evaluation score.
