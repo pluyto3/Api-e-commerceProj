@@ -17,7 +17,6 @@ let globalOrders = [];
 let ordersTable = null;
 let currentUserProfile = null;
 let currentUserId = null;
-let currentSellerOrderView = "sales";
 let activeUserUrlFilter = "";
 let autoOpenedOrderDetailsFromUrl = false;
 let activeAdminOrderFilter = "all";
@@ -32,6 +31,7 @@ function load_user() {
   role = String($.cookie("role") || "").toLowerCase();
   profileImage = $.cookie("profileImage");
   currentUserId = $.cookie("user_id") || currentUserId;
+  updateCustomerOrderSortControl();
 
   // DOM elements
   const $displayUsername = $("#displayUsername");
@@ -54,7 +54,6 @@ function load_user() {
   const $sidebarProduct = $("#product");
   const $adminWorkingPanel = $("#adminWorkingPanel");
   const $userWorkingPanel = $("#userWorkingPanel");
-  const $sellerOrderViewSwitcher = $(".seller-order-view-switcher");
 
   // No session → show login/register
   if (!usr || !token) {
@@ -77,7 +76,6 @@ function load_user() {
     $sidebarProduct.hide();
     $adminWorkingPanel.hide();
     $userWorkingPanel.hide();
-    $sellerOrderViewSwitcher.hide();
     $sidebarSupportInbox.hide();
     return;
   }
@@ -132,9 +130,10 @@ function load_user() {
     $productUi.hide();
   }
 
-  applySellerOrderView();
-
-  if (role === "seller") {
+  // Seller accounts manage customer orders; buyer history is customer-only.
+  if (isSellerView()) {
+    $adminWorkingPanel.show();
+    $userWorkingPanel.hide();
     return;
   }
 
@@ -168,15 +167,24 @@ function isSellerView() {
 }
 
 function isSellerSalesView() {
-  return isSellerView() && currentSellerOrderView === "sales";
-}
-
-function isSellerPurchasesView() {
-  return isSellerView() && currentSellerOrderView === "purchases";
+  return isSellerView();
 }
 
 function isUserView() {
-  return !!usr && !!token && (isSellerPurchasesView() || !isAdminView());
+  return !!usr && !!token && role === "user";
+}
+
+// Customer My Orders only.
+function isCustomerOrderSortEnabled() {
+  return role === "user" && isUserView();
+}
+
+function updateCustomerOrderSortControl() {
+  const enabled = isCustomerOrderSortEnabled();
+  $("#customerOrderSortControl").prop("hidden", !enabled);
+  $("#customerOrderSort").prop("disabled", !enabled);
+  $("#userOrderFilters").toggleClass("flex-wrap align-items-end", enabled);
+  $("#userSellerFilter, #userDateFilter").toggleClass("mb-2", enabled);
 }
 
 function getOrderDetailsUrlParams() {
@@ -184,10 +192,11 @@ function getOrderDetailsUrlParams() {
 }
 
 function initializeUserOrderUrlFilters() {
+  if (!isUserView()) return;
+
   const params = getOrderDetailsUrlParams();
   const requestedStatus = normalizeStatus(params.get("status"));
   const requestedFilter = normalizeStatus(params.get("filter"));
-  const requestedView = normalizeStatus(params.get("view"));
   const validStatuses = [
     "all",
     "pending",
@@ -211,40 +220,6 @@ function initializeUserOrderUrlFilters() {
     $(`.order-status-tabs .nav-link[data-status="${statusTab}"]`).addClass(
       "active",
     );
-  }
-
-  if (role === "seller" && ["sales", "purchases"].includes(requestedView)) {
-    currentSellerOrderView = requestedView;
-  } else if (role === "seller" && (activeUserUrlFilter || requestedStatus)) {
-    currentSellerOrderView = "purchases";
-  }
-}
-
-function applySellerOrderView() {
-  const $switcher = $(".seller-order-view-switcher");
-  const $adminWorkingPanel = $("#adminWorkingPanel");
-  const $userWorkingPanel = $("#userWorkingPanel");
-
-  if (!isSellerView()) {
-    $switcher.hide();
-    return;
-  }
-
-  $switcher.show();
-  $(".seller-order-view-btn")
-    .removeClass("active btn-dark")
-    .addClass("btn-outline-dark");
-  $(`.seller-order-view-btn[data-view="${currentSellerOrderView}"]`)
-    .addClass("active btn-dark")
-    .removeClass("btn-outline-dark");
-
-  if (isSellerPurchasesView()) {
-    $adminWorkingPanel.hide();
-    $userWorkingPanel.show();
-    $("#userWorkingPanel h1").text("My Purchases");
-  } else {
-    $adminWorkingPanel.show();
-    $userWorkingPanel.hide();
   }
 }
 
@@ -1164,10 +1139,83 @@ function getActiveRawOrderItems(items = []) {
   );
 }
 
+// Use the creation day supplied by the checkout API. Do not treat an update
+// as a new order. Legacy responses can fall back to creation/date fields.
+function getCustomerOrderSortDate(order = {}) {
+  const candidates = [
+    order.created_date,
+    order.created_at,
+    order.createdAt,
+    order.date,
+  ];
+  for (const value of candidates) {
+    if (!value) continue;
+    const raw = String(value).trim();
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+      ? raw
+      : toDateInputValue(value);
+    if (!day) continue;
+    const parsed = new Date(`${day}T00:00:00Z`);
+    if (
+      Number.isFinite(parsed.getTime()) &&
+      parsed.toISOString().slice(0, 10) === day
+    ) {
+      return day;
+    }
+  }
+  return "";
+}
+
+function compareCustomerOrderIds(left, right, newest) {
+  const a = String(left ?? "").replace(/^0+(?=\d)/, "");
+  const b = String(right ?? "").replace(/^0+(?=\d)/, "");
+  const aKnown = /^\d+$/.test(a);
+  const bKnown = /^\d+$/.test(b);
+  if (aKnown !== bKnown) return aKnown ? -1 : 1;
+  if (!aKnown) return 0;
+  const comparison = a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+  return comparison * (newest ? -1 : 1);
+}
+
+function compareCustomerOrderDates(left, right, newest) {
+  // Unknown dates stay at the end in either direction.
+  if (!left || !right) return left === right ? 0 : left ? -1 : 1;
+  if (left === right) return 0;
+  return (left < right ? -1 : 1) * (newest ? -1 : 1);
+}
+
+function sortCustomerOrderCards(cards, selectedSort) {
+  const modes = ["newest", "oldest", "amount-asc", "amount-desc"];
+  const mode = modes.includes(selectedSort) ? selectedSort : "newest";
+
+  return [...cards].sort((a, b) => {
+    if (mode === "amount-asc" || mode === "amount-desc") {
+      const aKnown = Number.isFinite(a.amount);
+      const bKnown = Number.isFinite(b.amount);
+      if (aKnown !== bKnown) return aKnown ? -1 : 1;
+      if (aKnown && a.amount !== b.amount) {
+        return (a.amount - b.amount) * (mode === "amount-asc" ? 1 : -1);
+      }
+    }
+
+    // API dates have day precision. Use the checkout ID to break same-day
+    // ties; amount ties use newest first. Preserve source order for identical
+    // cards (including multiple sellers belonging to the same checkout).
+    const newest = mode !== "oldest";
+    return (
+      compareCustomerOrderDates(a.date, b.date, newest) ||
+      compareCustomerOrderIds(a.orderId, b.orderId, newest) ||
+      a.position - b.position
+    );
+  });
+}
+
 // =======================================
 // Render User Orders
 // =======================================
 function renderUserOrders() {
+  if (!isUserView()) return;
+
   const $container = $("#userOrderListCards");
   $container.empty();
 
@@ -1182,6 +1230,11 @@ function renderUserOrders() {
   const selectedDate = ($("#userDateFilter").val() || "").trim();
   const searchTerm = ($("#userOrderSearch").val() || "").trim().toLowerCase();
   const activeStatus = getActiveUserStatusFilter();
+  const customerSortEnabled = isCustomerOrderSortEnabled();
+  const customerCards = [];
+  const selectedSort = customerSortEnabled
+    ? $("#customerOrderSort").val()
+    : null;
 
   let renderedCardCount = 0;
 
@@ -1406,7 +1459,7 @@ function renderUserOrders() {
     `
           : "";
 
-      $container.append(`
+      const cardHtml = `
         <div class="order-card mb-3">
           <div class="order-header d-flex align-items-start"
                data-toggle="collapse"
@@ -1469,11 +1522,31 @@ function renderUserOrders() {
             </div>
           </div>
         </div>
-      `);
+      `;
+
+      if (customerSortEnabled) {
+        // Sort the actual visible seller cards, not their parent checkout
+        // totals. The same formatted amount is displayed above and sorted here.
+        customerCards.push({
+          html: cardHtml,
+          date: getCustomerOrderSortDate(order),
+          amount: Number(total),
+          orderId,
+          position: customerCards.length,
+        });
+      } else {
+        $container.append(cardHtml);
+      }
 
       renderedCardCount++;
     });
   });
+
+  if (customerSortEnabled) {
+    sortCustomerOrderCards(customerCards, selectedSort).forEach((card) => {
+      $container.append(card.html);
+    });
+  }
 
   if (renderedCardCount === 0) {
     $container.html(
@@ -1489,6 +1562,11 @@ function autoOpenOrderDetailsFromUrl() {
   if (autoOpenedOrderDetailsFromUrl) return;
 
   const params = getOrderDetailsUrlParams();
+  // Do not reinterpret old seller purchase links as a customer sale.
+  if (isSellerView() && normalizeStatus(params.get("view")) === "purchases") {
+    return;
+  }
+
   const openMode = normalizeStatus(params.get("open"));
   const shouldOpen = ["details", "modal", "true", "1"].includes(openMode);
 
@@ -1539,6 +1617,8 @@ function autoOpenOrderDetailsFromUrl() {
 // Order Management Logic
 // =======================================
 function fetchBuyerOrders() {
+  if (!usr || !token || (!isAdminView() && !isUserView())) return;
+
   console.log("Attempting to fetch orders...");
   const managementView = isAdminView();
   const endpoint = managementView
@@ -2186,7 +2266,7 @@ function openStatusModal(orderId, currentStatus, sellerId = "") {
 // Submit Status Update Logic
 // =======================================
 function submitOrderStatusUpdate() {
-  if (isSellerPurchasesView() || isUserView()) {
+  if (!isAdminView()) {
     Swal.fire(
       "Not Allowed",
       "Purchases cannot be managed from this view.",
@@ -2382,6 +2462,8 @@ function loadOrderDetails(
     return;
   }
 
+  if (!isUserView()) return;
+
   $.ajax({
     url: `${ip}/api/checkout/orders/${orderId}`,
     method: "GET",
@@ -2547,7 +2629,6 @@ function setupSidebarToggle() {
 $(document).ready(function () {
   load_user();
   initializeUserOrderUrlFilters();
-  applySellerOrderView();
   fetchBuyerOrders();
   setupSidebarToggle();
   setupAdminOrderCardFilters();
@@ -2640,18 +2721,6 @@ $(document).ready(function () {
     $(".order-status-tabs .nav-link").removeClass("active");
     $(this).addClass("active");
     renderUserOrders();
-  });
-
-  $(".seller-order-view-btn").on("click", function () {
-    const selectedView = $(this).data("view");
-    if (!isSellerView() || selectedView === currentSellerOrderView) {
-      return;
-    }
-
-    currentSellerOrderView = selectedView;
-    applySellerOrderView();
-    globalOrders = [];
-    fetchBuyerOrders();
   });
 
   // -------------------------------
@@ -2979,6 +3048,12 @@ $(document).on(
       .addClass("fa-chevron-down");
   },
 );
+
+$(document).on("change", "#customerOrderSort", function () {
+  if (isCustomerOrderSortEnabled()) {
+    renderUserOrders();
+  }
+});
 
 $(document).on("input keyup search change", "#userOrderSearch", function () {
   renderUserOrders();

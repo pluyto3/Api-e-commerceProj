@@ -1,5 +1,106 @@
 # Hanz-Go testing and evidence
 
+## New Home PC Requirement 6 customer transaction sorting checkpoint - 2027-01-02
+
+**Provenance and scope.** The owner authorized CUSTOMER-TRANSACTION-SORT-001, the scoped SELLER-PURCHASES-001 correction and the local synthetic setup/cleanup, and supplied screenshots and PowerShell/Tinker results from Dec 30–31, 2026 and Jan 2, 2027. ChatGPT reviewed GitHub `5d0afad` (branch `fix/auth-ui-main-20261118`), reconstructed the approved source patches and verified the focused offline tests; the owner executed the local browser/database steps. Frontend operated on the New Home PC Windows/XAMPP localhost with loopback Laravel API and development MySQL/MariaDB `ecommerce`; runtime versions were not re-measured for Requirement 6. No credentials, account names/contact details or raw screenshots are included. IMPLEMENTED and TESTED for the recorded scenarios, not independent live reproduction, an exhaustive system/security test, or an evaluation score.
+
+### CUSTOMER-TRANSACTION-SORT-001 source and behavior
+
+**Verified in reviewed source.** The customer-only accessible native dropdown starts hidden/disabled until the authenticated customer view is selected. Default is Newest First; the other modes are Oldest First, Amount: Low to High and Amount: High to Low. Sort creation day from API (`created_date`, creation/date fallbacks; never update date), with numeric checkout ID as deterministic same-day tie break; amount ties use newest first, exact ties preserve source position. Unknown dates/amounts sort after known values in their corresponding ordering. Sorting uses individual visible seller cards and their displayed numeric amounts, not whole multi-seller checkout totals; fully cancelled cards use their retained original amount. The selected sort remains when existing customer search, seller, status, date and URL payment/tracking filters are applied. It renders locally from fetched data without changing the data or issuing a new order-list request. No schema change, endpoint/payload change, seller/admin sorting or new purchasing privilege is introduced. The source patch initially left the pre-existing seller purchase-view behavior untouched; the independently approved follow-up below corrects it.
+
+**Initial owner browser evidence using five marked synthetic checkouts (Dec 30–31):**
+
+| Scenario | Observed result / limit |
+|---|---|
+| Default Newest First (creation days intentionally differ from insertion ID order) | PASS: 25, 27, 24, 26, 23. |
+| Oldest First | PASS: 23, 26, 24, 27, 25. |
+| Amount: Low to High | PASS: 26 (PHP 65 cancelled), 27 (195), 25 (650), 23 (1300), 24 (5000). |
+| Amount: High to Low | PASS: 24, 23, 25, 27, 26, descending amounts. |
+| Product search `Polo` with amount descending | PASS: 23 then 25. Pending and Completed with this search each showed the correct one card; Packed, Shipped, Cancelled showed no matching orders. |
+| All five status tabs, search cleared | PASS: Pending 25, Packed 27, Shipped 24, Completed 23 (backend delivered), Cancelled 26. All restored the five-card list with selected amount sort. |
+| Seller filter | PASS: one seller yielded 24, 23, 25 and the other yielded 27, 26, both retaining amount descending; clearing restored all five. |
+| Exact date filter | PASS: Dec 25 -> 24; Dec 30 -> 25; Dec 22 -> no matching orders; clearing restored all five. |
+| Combined filters | PASS: Polo + Pending + Dec 30 + matching seller -> 25; changing to other seller -> no matching orders; clearing filters restored all five in selected amount order. |
+| Role-isolation checkpoint | Customer sort was not shown in seller/admin management. Seller My Purchases displayed Failed to load orders (pre-existing defect); corrected and separately retested below. |
+
+Screenshots establish the displayed order and filter outcomes for this dataset. They do not prove every interaction or a real multi-seller checkout. Same-day ties, invalid fields, exact ID search and payment/tracking notification URL filters are covered by offline mocked tests, not separately demonstrated by live screenshots.
+
+### SELLER-PURCHASES-001 correction and browser regression
+
+**Verified in source.** The original `orderDetails.js` could enter seller My Purchases from visible switchers and URL parameters and call `GET /api/checkout/orders`. At baseline `5d0afad`, `CheckoutController::getUserOrders` and `getOrderDetails` have explicit role `user` checks returning 403 for other roles. Owner observed the seller error state and a retained Network log containing an `orders` 403 entry; the mixed historical log did not conclusively associate that entry with the failing seller request. The follow-up removes both seller switchers (including the now-redundant Customer Orders toggle), always uses seller Order Management and its existing `/api/checkout/all` path, ignores legacy purchase activation and prevents old purchase detail links from auto-opening a sale. Existing seller sales detail links/management, administrator management, and authenticated customer order-list/detail paths are retained. Signed-out/unknown roles cannot request the customer list in the corrected frontend. Backend authorization is unchanged; hiding the view is not a new server-side access control.
+
+| Corrected test ID | Owner screenshot evidence | Result |
+|---|---|---|
+| SELLER-PURCHASES-001-A | Seller Order Management populated, summary counters, order card and View/Update Status visible, `all` HTTP 200. Initial evidence had historical logs; clean legacy-path confirmation below. | PASS (UI and observed management response). |
+| SELLER-PURCHASES-001-B | Seller My Purchases switcher and customer sorting absent on management view. | PASS. |
+| SELLER-PURCHASES-001-C | Seller navigated to legacy `orderDetails.html?view=purchases`; Order Management displayed rather than Failed to load orders. Fresh Network capture with Keep log off showed `all` HTTP 200 and no `orders` request among visible Fetch/XHR entries. | PASS within captured requests. |
+| SELLER-PURCHASES-001-D1 | Customer default Newest First -> 25, 27, 24, 26, 23; `orders` HTTP 200. | PASS. |
+| SELLER-PURCHASES-001-D2 | Oldest First -> 23, 26, 24, 27, 25. | PASS. |
+| SELLER-PURCHASES-001-D3 | Amount ascending -> 26, 27, 25, 23, 24; cancelled card retains PHP 65. | PASS. |
+| SELLER-PURCHASES-001-D4 | Amount descending -> 24, 23, 25, 27, 26. | PASS. |
+| SELLER-PURCHASES-001-E | Administrator Order Management populated with summary counts and View/Update Status controls; no buyer sort or My Purchases, `all` HTTP 200; no `orders` request visible in fresh Fetch/XHR capture. | PASS within captured requests. |
+
+Five primary groups A–E passed, with D comprising four passing customer sort subtests. D2–D4 show the same initial buyer `orders` request in the Network panel, no additional buyer-list fetch visible, and unchanged displayed statuses/amounts. The source and mock tests also verify client-side re-rendering. View/Update Status controls were observed, not invoked to make a real mutation; live seller sales-detail link and notification filters were not separately retested. Live API authorization attacks/denial and persistence are not established by screenshots.
+
+### Offline regression and repository checks actually executed
+
+The three source/test paths are `FrontEnd/assets/js/orderDetails.js`, `FrontEnd/orderDetails.html` and new `FrontEnd/tests/customer-transaction-sort.test.cjs`. Both patches were reviewed against the exact source baseline; sequential forward and reverse application checks and focused offline tests passed in a reconstructed workspace (not the owner's live working tree or database).
+
+| Owner command / verification | Actual result |
+|---|---|
+| Initial sorting patch: `git apply --check`, `git apply`, `node --check FrontEnd/assets/js/orderDetails.js`, `node --test FrontEnd/tests/customer-transaction-sort.test.cjs`, `git diff --check` | PASS, 12 tests, 0 failed/skipped; 267.5776 ms. |
+| Seller correction patch: same application and checks | PASS, 17 tests, 0 failed/skipped; 379.7515 ms. |
+| Jan 2 `node --check FrontEnd/assets/js/orderDetails.js` and combined command below | PASS, 67 tests, 0 failed, 0 skipped, 349.7386 ms. |
+| `node FrontEnd/tests/category-requests.test.cjs` | PASS: offline category request script and markup scenarios. |
+| `git diff --check` | PASS; no output/errors reported. |
+| `git branch --show-current`, `git log -1 --oneline`, `git status -sb`, `git diff --stat`, `git ls-files --others --exclude-standard`, `git fetch origin`, `git rev-list --left-right --count origin/fix/auth-ui-main-20261118...HEAD` | Jan 2 owner output: expected branch, HEAD and origin `5d0afad`; two tracked source modifications (151 insertions, 95 deletions), one untracked test (not included in tracked diff stat), divergence 0/0. |
+
+Combined command (run from repo root, equivalent to the owner's multiline PowerShell invocation):
+
+```powershell
+node --test FrontEnd/tests/auth-regression.test.cjs FrontEnd/tests/profile-image-upload.test.cjs FrontEnd/tests/manage-accounts-name.test.cjs FrontEnd/tests/product-unavailable.test.cjs FrontEnd/tests/customer-transaction-sort.test.cjs
+```
+
+| Suite | Passed |
+|---|---:|
+| Authentication | 8/8 |
+| Profile and image upload | 23/23 |
+| Administrator account names | 8/8 |
+| Product availability | 11/11 |
+| Customer transaction sorting and role isolation | 17/17 |
+| Total | 67/67 |
+
+The 17 focused offline cases exercise actual frontend handlers/markup with synthetic DOM/AJAX mocks: accessible control initialization, dates vs IDs/updates, returning to newest, both numeric amount directions/cancelled amount, multiple seller cards, combined filters and status/date/ID search, notification payment/tracking URL filters, deterministic ties/missing or invalid inputs, seller/admin/unknown role isolation, seller management-only start and legacy URLs, legitimate seller sales deep links, customer/admin request routing, signed-out or unsupported roles and empty state/ownership. Two `No username found in cookie.` diagnostics came from simulated signed-out tests, not failures. These are not live server integration, actual payment/notification delivery, or backend security tests.
+
+### Owner-approved synthetic customer transaction setup, audit and cleanup
+
+**Local-only scope.** The approved fixture batch used a test customer with no existing checkouts in the known local `ecommerce` database. Direct query-builder inserts were deliberately synthetic rather than real customer checkout workflow; no cart purchase, inventory deduction, payment processing or email/notification delivery was demonstrated. Each checkout has one child item and one seller order. Insertion was deliberately nonchronological so ID-only sorts would not pass. Fully cancelled fixture stored a zero total with its original PHP 65 item subtotal, matching the displayed amount. Exact synthetic identity manifest (no account-specific or contact data):
+
+| Checkout ID | Synthetic suffix (prefix R6LOCAL-20261230-) | Item ID | Seller order ID | Created day | Shipping status | Display amount (PHP) |
+|---:|---|---:|---:|---|---|---:|
+| 23 | 01 | 34 | 32 | 2026-12-21 | delivered | 1300 |
+| 24 | 03 | 35 | 33 | 2026-12-25 | shipped | 5000 |
+| 25 | 05 | 36 | 34 | 2026-12-30 | pending | 650 |
+| 26 | 02 | 37 | 35 | 2026-12-23 | cancelled | 65 |
+| 27 | 04 | 38 | 36 | 2026-12-27 | packed | 195 |
+
+| Owner read-only / Tinker evidence | Result and scope |
+|---|---|
+| Pre-insertion audit and Dec 30 guarded local `php artisan tinker --execute="$code"` | Checked environment local, uncached config, loopback MySQL, actual ecommerce, FK checks on, InnoDB, no target-table triggers, exact customer/source product identities, counts and absence of old marker rows. Committed exactly five checkout, five item and five seller-order rows. |
+| Cleanup preflight read-only audit | Same database; customer order IDs and synthetic marker IDs both 23–27; all recorded checkout/child IDs, status, totals, quantities and stock flags/date matched. Counts 27/38/36. Inbound FK references only checkout_items.checkout_id and checkout_seller_orders.checkout_id -> checkouts.checkout_id; no target-table triggers. Schema also showed support_tickets.order_id, which source shows is joined to checkouts without FK; legacy orders/order_items are separate and excluded. |
+| Jan 2 guarded `php artisan tinker --execute="$code"` cleanup | Same target, FK checks, InnoDB and exact known dependencies; transaction locks and verifies customer, marker, parent/child rows, recorded fields, inventory and counts; requires zero linked support tickets and deletes exact children then parents, with postcondition checks before commit. Owner output: 5+5+5 = 15 deleted; 0 customer orders; 0 marker rows; 0 linked support tickets; stock_unchanged true; success commit message. |
+| Jan 2 post-cleanup browser check | Authenticated test customer My Orders displayed No orders found. Sort dropdown (Newest First), search/status/seller/date filters remain visible; no synthetic cards; `orders` HTTP 200. PASS. |
+
+| Table | Before fixture creation | After insertion and pre-cleanup | After cleanup |
+|---|---:|---:|---:|
+| checkouts | 22 | 27 | 22 |
+| checkout_items | 33 | 38 | 33 |
+| checkout_seller_orders | 31 | 36 | 31 |
+
+The checked product IDs 1, 2 and 4 retained stock quantities 8, 42 and 7 respectively before/after insertion and before/after cleanup. Evidence establishes the targeted fixture removal, checked inventory and aggregate row counts, not complete identity preservation of every unrelated row, backup creation/restore, or broader database consistency testing. No inventory restoration was needed because these synthetic direct inserts did not deduct stock. No migrations, broad resets, auto-increment resets, accounts/products deletion or production changes were performed.
+
+**Checkpoint limits and follow-up.** The two features are IMPLEMENTED locally and TESTED for these scoped offline and desktop scenarios. Documentation only modifies TESTING.md and HANDOFF.md; expected checkpoint contains exactly the three existing source/test paths plus these two docs. The owner verified the final combined regression and pre-documentation branch/HEAD/remote state on Jan 2; staged scope review and commit/push authorization remain pending. No merge, deployment or GitHub modification by ChatGPT. Preserve prior unresolved isolated backend/auth tests and mobile checks. Live status changes, cancellations, buy-again/purchases, notification payment/tracking and seller sales detail interactions, backend direct seller/admin denial, multi-seller/ties/invalid data outside mocks, keyboard/accessibility, responsive layout, concurrency and production operation remain unverified. Any new role capability or next rubric requirement is outside this bounded checkpoint and requires separate approval.
+
 ## New Home PC Requirement 5 product catalog checkpoint - 2026-12-30
 
 **Provenance and scope.** The owner supplied local screenshots and PowerShell outputs dated Dec 27–30, 2026; ChatGPT reviewed the evidence and source at the last pushed checkpoint `f25976b` on `fix/auth-ui-main-20261118`. Owner confirmed the clean, synchronized local checkout before patch application on Dec 30. Tests were manual local customer-facing scenarios on the New Home PC (Windows/XAMPP, local frontend and loopback Laravel API); not independent live browser/database reproduction, not production, and not professor-awarded evaluation points. Earlier reported local runtime is Laravel 10.50.2 / PHP 8.3.38 / MariaDB 10.11.19; versions were not rerun during Requirement 5. No tokens, credentials, contact details or raw screenshots are included.
